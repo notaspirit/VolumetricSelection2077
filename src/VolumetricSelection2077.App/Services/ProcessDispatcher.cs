@@ -149,7 +149,7 @@ public class ProcessDispatcher
             queryProgressService.OnProgressChanged += ReportQueryProgress;
         }
         
-        var queryResult = await _worldQueryService.QueryWorldData(query, queryProgressService);
+        var queryResult = await _worldQueryService.QueryWorldData(query, queryProgressService, _settings.Data.DebugMode);
         
         if (queryProgressService is not null) 
             queryProgressService.OnProgressChanged -= ReportQueryProgress;
