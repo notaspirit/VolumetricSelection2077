@@ -106,7 +106,7 @@ public class WorldQueryServiceTests
         var result = await CreateService().QueryWorldData(CreateQuery());
 
         Assert.Equal(ResultStatus.Error, result.Status);
-        Assert.Contains("Failed to get cached sectors", result.Message);
+        Assert.Contains("Failed to get cached sector info", result.Message);
         Assert.Contains("database failure", result.Message);
         _cacheService.Verify(x => x.StopListening(), Times.Once);
     }
