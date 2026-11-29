@@ -181,7 +181,8 @@ public class ProcessDispatcher
         Logger.Info($"Found {nodeCount} node deletions and {actorCount} actor deletions across {queryResult.Data.Streaming.Sectors.Count} sectors");
         
         var postProcessRes = _postProcessingService.Run(queryResult.Data);
-        result.Status = postProcessRes.Status;
+        if (postProcessRes.Status > result.Status)
+            result.Status = postProcessRes.Status;
         if (postProcessRes.Message != string.Empty)
             result.AddMessage(postProcessRes.Message);
         

@@ -128,7 +128,7 @@ public partial class MainWindow : Window
                     Logger.Error($"Failed to query world data with error: {result.Message}");
                     break;
                 case ResultStatus.Warning:
-                    Logger.Error($"Encountered warning while querying world data: {result.Message}");
+                    Logger.Warning($"Encountered warning while querying world data: {result.Message}");
                     break;
                 case ResultStatus.Ok when result.Message != "":
                     Logger.Info(result.Message);
