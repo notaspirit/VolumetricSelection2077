@@ -50,11 +50,12 @@ public class WorldQueryService : IWorldQueryService
     /// <param name="query">The selection query containing the bounds, data source, and node filters.</param>
     /// <param name="progressService">The <see cref="IProgressService"/> this operation will report to.
     /// It is assumed that this operation is the only one reporting to this instance.</param>
+    /// <param name="verbose">Returns messages in the result about common issues found in vanilla sectors if true</param>
     /// <returns>
     /// A result containing the removal file. The status is <see cref="ResultStatus.Warning"/> when one or
     /// more sectors fail or produce warnings; <c>Data</c> is only set when at least one sector has deletions.
     /// </returns>
-    public async Task<Result<AxlRemovalFile>> QueryWorldData(VSQuery query, IProgressService? progressService = null)
+    public async Task<Result<AxlRemovalFile>> QueryWorldData(VSQuery query, IProgressService? progressService = null, bool verbose = false)
     {
         var result = new Result<AxlRemovalFile>
         {
@@ -71,32 +72,49 @@ public class WorldQueryService : IWorldQueryService
             result.AddMessage(startListeningResult.Message);
             return result;
         }
+        
+        var sectorSources = new List<(CacheDatabase Database, bool Verbose)>();
+        if (query.DataSource.VanillaEnabled())
+            sectorSources.Add((CacheDatabase.VanillaBounds, verbose));
+        if (query.DataSource.ModdedEnabled())
+            sectorSources.Add((CacheDatabase.ModdedBounds, true));
 
-        var cachedEntriesResult = _cacheService.GetAllEntries(query.DataSource.ToCacheDatabaseBounds());
-        if (cachedEntriesResult.Status == ResultStatus.Error || cachedEntriesResult.Data == null)
+        var sectors = new List<(string Path, bool Verbose)>();
+        var cacheErrors = new List<string>();
+        foreach (var source in sectorSources)
+        {
+            var cachedEntriesResult = _cacheService.GetAllEntries(source.Database);
+            if (cachedEntriesResult.Status == ResultStatus.Error || cachedEntriesResult.Data == null)
+            {
+                cacheErrors.Add(cachedEntriesResult.Message);
+                continue;
+            }
+
+            sectors.AddRange(cachedEntriesResult.Data
+                .Where(s => SectorInfoMatchesFilters(
+                    MessagePackSerializer.Deserialize<VSSectorInfo>(s.Value), s.Key, query))
+                .Select(s => (Path: s.Key, source.Verbose)));
+        }
+
+        if (cacheErrors.Count > 0)
         {
             result.Status = ResultStatus.Error;
-            result.AddMessage($"Failed to get cached sectors: {cachedEntriesResult.Message}");
+            result.AddMessage($"Failed to get cached sector info: {string.Join("\n", cacheErrors)}");
             _cacheService.StopListening();
             return result;
         }
 
-        var localSectors = cachedEntriesResult.Data
-            .Where(s =>
-                SectorInfoMatchesFilters(MessagePackSerializer.Deserialize<VSSectorInfo>(s.Value), s.Key, query))
-            .Select(s => s.Key).ToArray();
-        
-        progressService?.AddTarget(SectorQuerying, (uint)localSectors.Length);
+        progressService?.AddTarget(SectorQuerying, (uint)sectors.Count);
         progressService?.AddProgress(SectorBoundsFiltering, 1);
-        
-        var sectorResults = 
-            localSectors.Select(sectorPath => Task.Run(() =>
-            {
-                var res = QuerySector(sectorPath, query);
-                progressService?.AddProgress(SectorQuerying, 1);
-                return res;
-            })).ToArray();
-        await Task.WhenAll(sectorResults);
+
+        var sectorTasks = sectors.Select(sector => Task.Run(async () =>
+        {
+            var sectorResult = await QuerySector(sector.Path, query, sector.Verbose);
+            progressService?.AddProgress(SectorQuerying, 1);
+            return sectorResult;
+        })).ToArray();
+
+        await Task.WhenAll(sectorTasks);
 
         var removalFile = new AxlRemovalFile
         {
@@ -105,29 +123,27 @@ public class WorldQueryService : IWorldQueryService
                 Sectors = []
             }
         };
-        
-        var i = 0;
-        foreach (var sectorResult in sectorResults)
+
+        for (var i = 0; i < sectorTasks.Length; i++)
         {
-            switch (sectorResult.Result.Status)
+            var sectorResult = sectorTasks[i].Result;
+            switch (sectorResult.Status)
             {
                 case ResultStatus.Error:
                     result.Status = ResultStatus.Warning;
-                    result.AddMessage($"Failed to query sector with path {localSectors[i]}: {sectorResult.Result.Message}");
+                    result.AddMessage($"Failed to query sector with path {sectors[i].Path}: {sectorResult.Message}");
                     break;
                 case ResultStatus.Warning:
                     result.Status = ResultStatus.Warning;
-                    result.AddMessage($"Warning when querying sector with path {localSectors[i]}: {sectorResult.Result.Message}");
+                    result.AddMessage($"Warning when querying sector with path {sectors[i].Path}: {sectorResult.Message}");
                     break;
                 case ResultStatus.Ok:
                 default:
                     break;
             }
-            
-            if (sectorResult.Result.Data != null)
-                removalFile.Streaming.Sectors.Add(sectorResult.Result.Data);
 
-            i++;
+            if (sectorResult.Data != null)
+                removalFile.Streaming.Sectors.Add(sectorResult.Data);
         }
         
         if (removalFile.Streaming.Sectors.Count > 0)
@@ -142,18 +158,19 @@ public class WorldQueryService : IWorldQueryService
         
         return result;
     }
-    
+
     /// <summary>
     /// Queries a single streaming sector and builds the AXL removal data for its matching nodes.
     /// </summary>
     /// <param name="sectorPath">Path of the sector resource to query.</param>
     /// <param name="query">The selection query containing the bounds and node filters.</param>
+    /// <param name="verbose">Returns messages in the result about common issues found in vanilla sectors if true</param>
     /// <returns>
     /// A result containing the sector removal data. The status is <see cref="ResultStatus.Error"/> if the
     /// sector cannot be loaded, <see cref="ResultStatus.Warning"/> if any node query fails or warns, and
     /// <c>Data</c> is only set when at least one node is deleted.
     /// </returns>
-    public async Task<Result<AxlRemovalSector>> QuerySector(string sectorPath, VSQuery query)
+    public async Task<Result<AxlRemovalSector>> QuerySector(string sectorPath, VSQuery query, bool verbose = false)
     {
         var result = new Result<AxlRemovalSector>
         {
@@ -185,10 +202,14 @@ public class WorldQueryService : IWorldQueryService
             switch (nodeResult.Result.Status)
             {
                 case ResultStatus.Error:
+                    if (!verbose && nodeResult.Result.Message.Contains("Failed to get CR2W file at specified filepath"))
+                        break;
                     result.Status = ResultStatus.Warning;
                     result.AddMessage($"Failed to query node at index {i}: {nodeResult.Result.Message}");
                     break;
                 case ResultStatus.Warning:
+                    if (!verbose && nodeResult.Result.Message.Contains("Failed to get CR2W file at specified filepath"))
+                        break;
                     result.Status = ResultStatus.Warning;
                     result.AddMessage($"Warning when querying node at index {i}: {nodeResult.Result.Message}");
                     break;

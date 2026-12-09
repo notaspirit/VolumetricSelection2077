@@ -27,15 +27,27 @@ public class WorldQueryServiceTests
         return new WorldQueryService(_cacheService.Object, _gameFileService.Object);
     }
 
-    private static VSQuery CreateQuery(IVSNodeQueryFilter[]? filters = null)
+    private static VSQuery CreateQuery(IVSNodeQueryFilter[]? filters = null,
+        WorldDataSource dataSource = WorldDataSource.All)
     {
         var bounds = new BoundingBox(new Vector3(-10), new Vector3(10));
         return new VSQuery
         {
-            DataSource = WorldDataSource.All,
+            DataSource = dataSource,
             AABB = bounds,
             OBB = new OrientedBoundingBox(new Vector3(-10), new Vector3(10)),
             NodeFilters = filters?.ToList() ?? []
+        };
+    }
+
+    private static Result<KeyValuePair<string, byte[]>[]> CachedSectors(params string[] paths)
+    {
+        var sectorInfo = MessagePackSerializer.Serialize(
+            new VSSectorInfo { BoundingBox = new BoundingBox(new Vector3(-1), new Vector3(1)) });
+        return new Result<KeyValuePair<string, byte[]>[]>
+        {
+            Status = ResultStatus.Ok,
+            Data = paths.Select(path => new KeyValuePair<string, byte[]>(path, sectorInfo)).ToArray()
         };
     }
 
@@ -94,7 +106,7 @@ public class WorldQueryServiceTests
         var result = await CreateService().QueryWorldData(CreateQuery());
 
         Assert.Equal(ResultStatus.Error, result.Status);
-        Assert.Contains("Failed to get cached sectors", result.Message);
+        Assert.Contains("Failed to get cached sector info", result.Message);
         Assert.Contains("database failure", result.Message);
         _cacheService.Verify(x => x.StopListening(), Times.Once);
     }
@@ -135,6 +147,40 @@ public class WorldQueryServiceTests
         Assert.Contains("Failed to query sector with path sector", result.Message);
         Assert.Null(result.Data);
         _cacheService.Verify(x => x.StopListening(), Times.Once);
+    }
+
+    [Fact]
+    public async Task QueryWorldData_QueriesVanillaAndModdedSectorsFromTheirOwnCaches()
+    {
+        _cacheService.Setup(x => x.GetAllEntries(CacheDatabase.VanillaBounds))
+            .Returns(CachedSectors("vanilla-sector"));
+        _cacheService.Setup(x => x.GetAllEntries(CacheDatabase.ModdedBounds))
+            .Returns(CachedSectors("modded-sector"));
+        _gameFileService.Setup(x => x.GetResource<VSSector>(It.IsAny<string>()))
+            .Returns(Error<VSSector>("sector missing"));
+
+        var result = await CreateService().QueryWorldData(CreateQuery());
+
+        Assert.Equal(ResultStatus.Warning, result.Status);
+        Assert.Contains("vanilla-sector", result.Message);
+        Assert.Contains("modded-sector", result.Message);
+        _cacheService.Verify(x => x.GetAllEntries(CacheDatabase.VanillaBounds), Times.Once);
+        _cacheService.Verify(x => x.GetAllEntries(CacheDatabase.ModdedBounds), Times.Once);
+    }
+
+    [Fact]
+    public async Task QueryWorldData_ModdedOnly_DoesNotReadVanillaCache()
+    {
+        _cacheService.Setup(x => x.GetAllEntries(CacheDatabase.ModdedBounds))
+            .Returns(CachedSectors());
+
+        var result = await CreateService().QueryWorldData(
+            CreateQuery(dataSource: WorldDataSource.ModdedOnly));
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Null(result.Data);
+        _cacheService.Verify(x => x.GetAllEntries(CacheDatabase.ModdedBounds), Times.Once);
+        _cacheService.Verify(x => x.GetAllEntries(CacheDatabase.VanillaBounds), Times.Never);
     }
 
     [Fact]
