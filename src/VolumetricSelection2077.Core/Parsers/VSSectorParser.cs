@@ -9,6 +9,7 @@ using WolvenKit.Common;
 using WolvenKit.RED4.Archive.Buffer;
 using WolvenKit.RED4.Archive.CR2W;
 using WolvenKit.RED4.Types;
+using DataBuffer = WolvenKit.RED4.Types.DataBuffer;
 using Quaternion = SharpDX.Quaternion;
 using Vector3 = SharpDX.Vector3;
 using worldNodeData = WolvenKit.RED4.Archive.Buffer.worldNodeData;
@@ -226,26 +227,40 @@ public class VSSectorParser : IVSSectorParser
                 case worldInstancedDestructibleMeshNode instancedDestructibleNode:
                     try
                     {
-                        switch (sector.Version)
+                        const string cookedTransformPropName = "cookedInstanceTransforms";
+                        if (instancedDestructibleNode.GetDynamicPropertyNames().Any(n => n == cookedTransformPropName))
                         {
-                            case 62:
-                                throw new NotImplementedException();
-                            case 68:
+                            var cookedTransforms =
+                                instancedDestructibleNode.GetProperty(cookedTransformPropName) as V2310.worldTransformBuffer;
+                            var sharedTransforms = (CookedInstanceTransformsBuffer)cookedTransforms!.SharedDataBuffer!.Chunk!.Buffer!.Data!;
+                            transforms = new VSTransform[cookedTransforms.NumElements];
+                            for (var i = 0; i < cookedTransforms!.NumElements; i++)
                             {
-                                transforms = new VSTransform[instancedDestructibleNode.InstanceTransforms.Count];
-                                for (var i = 0; i < instancedDestructibleNode.InstanceTransforms.Count; i++)
+                                var transform = sharedTransforms!.Transforms[(int)(cookedTransforms.StartIndex + i)];
+                                transforms[i] = new VSTransform
                                 {
-                                    var transform = instancedDestructibleNode.InstanceTransforms[i];
-                                    transforms[i] = new VSTransform
-                                    {
-                                        Position = transform.Position.ToSDXV3() +
-                                                   nodeDataEntry.Position.ToSDXV3(),
-                                        Rotation = transform.Orientation.ToSDXQ() *
-                                                   nodeDataEntry.Orientation.ToSDXQ(),
-                                        Scale = nodeDataEntry.Scale.ToSDXV3()
-                                    };
-                                }
-                                break;
+                                    Position = transform.Position.ToSDXV3() +
+                                               nodeDataEntry.Position.ToSDXV3(),
+                                    Rotation = transform.Orientation.ToSDXQ() *
+                                               nodeDataEntry.Orientation.ToSDXQ(),
+                                    Scale = nodeDataEntry.Scale.ToSDXV3()
+                                };
+                            }
+                        }
+                        else
+                        {
+                            transforms = new VSTransform[instancedDestructibleNode.InstanceTransforms.Count];
+                            for (var i = 0; i < instancedDestructibleNode.InstanceTransforms.Count; i++)
+                            {
+                                var transform = instancedDestructibleNode.InstanceTransforms[i];
+                                transforms[i] = new VSTransform
+                                {
+                                    Position = transform.Position.ToSDXV3() +
+                                               nodeDataEntry.Position.ToSDXV3(),
+                                    Rotation = transform.Orientation.ToSDXQ() *
+                                               nodeDataEntry.Orientation.ToSDXQ(),
+                                    Scale = nodeDataEntry.Scale.ToSDXV3()
+                                };
                             }
                         }
                     }
