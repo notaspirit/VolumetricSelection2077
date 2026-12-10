@@ -20,6 +20,7 @@ using Activator = System.Activator;
 using Collision = VolumetricSelection2077.Core.Models.WorldBuilder.Spawn.Collision.Collision;
 using Vector4 = SharpDX.Vector4;
 using WEnums = WolvenKit.RED4.Types.Enums;
+using V2310 = WolvenKit.RED4.Types.Legacy.V2310;
 
 namespace VolumetricSelection2077.Core.Converters.Complex;
 
@@ -550,7 +551,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                 PopulateBaseMesh(ref spawnableRotatingMeshNode, rotatingMeshNode, nodeDataEntry);
                 spawnableElements.Add(spawnableRotatingMeshNode);
                 break;
-            case worldInstancedMeshNode instancedMeshNode:
+            case V2310.worldInstancedMeshNode instancedMeshNode:
                 if ((string?)instancedMeshNode.Mesh.DepotPath is null)
                     return spawnableElements;
 
@@ -907,7 +908,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
             worldTerrainMeshNode terrainMeshNode => $"{terrainMeshNode.DebugName} {terrainMeshNode.MeshRef.DepotPath.GetString()}",
             worldWaterPatchNode waterPatchNode => $"{waterPatchNode.DebugName} {waterPatchNode.Mesh.DepotPath.GetString()}",
             worldEntityNode entityNode => $"{entityNode.DebugName} {entityNode.EntityTemplate.DepotPath.GetString()}",
-            worldInstancedMeshNode instancedMeshNode => $"{instancedMeshNode.DebugName} {instancedMeshNode.Mesh.DepotPath.GetString()}",
+            V2310.worldInstancedMeshNode instancedMeshNode => $"{instancedMeshNode.DebugName} {instancedMeshNode.Mesh.DepotPath.GetString()}",
             worldMeshNode meshNode => $"{meshNode.DebugName} {meshNode.Mesh.DepotPath.GetString()}",
             _ => node.DebugName.ToString()
         };

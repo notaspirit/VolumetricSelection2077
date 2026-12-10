@@ -1,3 +1,4 @@
+using DynamicData.Kernel;
 using MessagePack;
 using SharpDX;
 using VolumetricSelection2077.Core.Converters.Simple;
@@ -11,6 +12,7 @@ using WolvenKit.RED4.Types;
 using Quaternion = SharpDX.Quaternion;
 using Vector3 = SharpDX.Vector3;
 using worldNodeData = WolvenKit.RED4.Archive.Buffer.worldNodeData;
+using V2310 = WolvenKit.RED4.Types.Legacy.V2310;
 
 namespace VolumetricSelection2077.Core.Parsers;
 
@@ -43,6 +45,14 @@ public class VSSectorParser : IVSSectorParser
             result.AddMessage("Input file is not a world streaming sector");
             return result;
         }
+
+        if (sector.Version != 62 && sector.Version != 68)
+        {
+            result.Status = ResultStatus.Error;
+            result.AddMessage($"Sector version {sector.Version} is not supported");
+            return result;
+        }
+        
     
         foreach (var efile in input.EmbeddedFiles)
         {
@@ -75,7 +85,7 @@ public class VSSectorParser : IVSSectorParser
                 case worldMeshNode meshNode:
                     resourcePath = meshNode.Mesh.DepotPath;
                     break;
-                case worldInstancedMeshNode instancedMeshNode:
+                case V2310.worldInstancedMeshNode instancedMeshNode:
                     resourcePath = instancedMeshNode.Mesh.DepotPath;
                     break;
                 case worldInstancedOccluderNode instancedOccluderNode:
@@ -193,14 +203,14 @@ public class VSSectorParser : IVSSectorParser
         int nodeDataIndex = 0;
         foreach (var nodeDataEntry in nodeDataBuffer)
         {
-            VSTransform[] transforms;
+            VSTransform[] transforms = [];
             BoundingBox? nodeBoundingBox = null;
             
             switch (sector.Nodes[nodeDataEntry.NodeIndex].Chunk)
             {
-                case worldInstancedMeshNode instancedNode:
+                case V2310.worldInstancedMeshNode instancedNode:
                     transforms = new VSTransform[instancedNode.WorldTransformsBuffer.NumElements];
-                    var transformsInstancedBuffer = instancedNode.WorldTransformsBuffer.SharedDataBuffer.Chunk.Buffer.Data as WorldTransformsBuffer;
+                    var transformsInstancedBuffer = instancedNode.WorldTransformsBuffer.SharedDataBuffer.Chunk.Buffer.Data as V2310.WorldTransformsBuffer;
                     int transformsInstancedIndex = 0;
                     foreach (var transform in transformsInstancedBuffer.Transforms.ToArray().AsSpan((int)(uint)instancedNode.WorldTransformsBuffer.StartIndex, (int)(uint)instancedNode.WorldTransformsBuffer.NumElements))
                     {
@@ -216,25 +226,27 @@ public class VSSectorParser : IVSSectorParser
                 case worldInstancedDestructibleMeshNode instancedDestructibleNode:
                     try
                     {
-                        transforms =
-                            new VSTransform[instancedDestructibleNode.CookedInstanceTransforms.NumElements];
-                        var transformsInstancedDestructibleBuffer =
-                            instancedDestructibleNode.CookedInstanceTransforms.SharedDataBuffer.Chunk.Buffer.Data as
-                                CookedInstanceTransformsBuffer;
-                        int transformsInstancedDestructibleIndex = 0;
-                        foreach (var transform in transformsInstancedDestructibleBuffer.Transforms.ToArray()
-                                     .AsSpan((int)(uint)instancedDestructibleNode.CookedInstanceTransforms.StartIndex,
-                                         (int)(uint)instancedDestructibleNode.CookedInstanceTransforms.NumElements))
+                        switch (sector.Version)
                         {
-                            transforms[transformsInstancedDestructibleIndex] = new VSTransform()
+                            case 62:
+                                throw new NotImplementedException();
+                            case 68:
                             {
-                                Position = transform.Position.ToSDXV3() +
-                                           nodeDataEntry.Position.ToSDXV3(),
-                                Rotation = transform.Orientation.ToSDXQ() *
-                                           nodeDataEntry.Orientation.ToSDXQ(),
-                                Scale = nodeDataEntry.Scale.ToSDXV3()
-                            };
-                            transformsInstancedDestructibleIndex++;
+                                transforms = new VSTransform[instancedDestructibleNode.InstanceTransforms.Count];
+                                for (var i = 0; i < instancedDestructibleNode.InstanceTransforms.Count; i++)
+                                {
+                                    var transform = instancedDestructibleNode.InstanceTransforms[i];
+                                    transforms[i] = new VSTransform
+                                    {
+                                        Position = transform.Position.ToSDXV3() +
+                                                   nodeDataEntry.Position.ToSDXV3(),
+                                        Rotation = transform.Orientation.ToSDXQ() *
+                                                   nodeDataEntry.Orientation.ToSDXQ(),
+                                        Scale = nodeDataEntry.Scale.ToSDXV3()
+                                    };
+                                }
+                                break;
+                            }
                         }
                     }
                     catch (Exception ex)
