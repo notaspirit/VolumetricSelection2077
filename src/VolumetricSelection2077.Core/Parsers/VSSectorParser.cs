@@ -9,10 +9,8 @@ using WolvenKit.Common;
 using WolvenKit.RED4.Archive.Buffer;
 using WolvenKit.RED4.Archive.CR2W;
 using WolvenKit.RED4.Types;
-using DataBuffer = WolvenKit.RED4.Types.DataBuffer;
 using Quaternion = SharpDX.Quaternion;
 using Vector3 = SharpDX.Vector3;
-using worldNodeData = WolvenKit.RED4.Archive.Buffer.worldNodeData;
 using V2310 = WolvenKit.RED4.Types.Legacy.V2310;
 
 namespace VolumetricSelection2077.Core.Parsers;
@@ -198,7 +196,7 @@ public class VSSectorParser : IVSSectorParser
             nodeIndex++;
         }
 
-        var nodeDataBuffer = sector.NodeData.Data as CArray<worldNodeData>;
+        var nodeDataBuffer = sector.NodeData.Data as worldNodeDataBuffer;
         var nodeDataOut = new VSNodeData[nodeDataBuffer.Count];
         
         int nodeDataIndex = 0;
@@ -207,7 +205,7 @@ public class VSSectorParser : IVSSectorParser
             VSTransform[] transforms = [];
             BoundingBox? nodeBoundingBox = null;
             
-            switch (sector.Nodes[nodeDataEntry.NodeIndex].Chunk)
+            switch (sector.Nodes[(int)(uint)nodeDataEntry.NodeIdx].Chunk)
             {
                 case V2310.worldInstancedMeshNode instancedNode:
                     transforms = new VSTransform[instancedNode.WorldTransformsBuffer.NumElements];
@@ -240,9 +238,9 @@ public class VSSectorParser : IVSSectorParser
                                 transforms[i] = new VSTransform
                                 {
                                     Position = transform.Position.ToSDXV3() +
-                                               nodeDataEntry.Position.ToSDXV3(),
+                                               nodeDataEntry.Transform.Position.ToSDXV3(),
                                     Rotation = transform.Orientation.ToSDXQ() *
-                                               nodeDataEntry.Orientation.ToSDXQ(),
+                                               nodeDataEntry.Transform.Orientation.ToSDXQ(),
                                     Scale = nodeDataEntry.Scale.ToSDXV3()
                                 };
                             }
@@ -256,9 +254,9 @@ public class VSSectorParser : IVSSectorParser
                                 transforms[i] = new VSTransform
                                 {
                                     Position = transform.Position.ToSDXV3() +
-                                               nodeDataEntry.Position.ToSDXV3(),
+                                               nodeDataEntry.Transform.Position.ToSDXV3(),
                                     Rotation = transform.Orientation.ToSDXQ() *
-                                               nodeDataEntry.Orientation.ToSDXQ(),
+                                               nodeDataEntry.Transform.Orientation.ToSDXQ(),
                                     Scale = nodeDataEntry.Scale.ToSDXV3()
                                 };
                             }
@@ -321,15 +319,15 @@ public class VSSectorParser : IVSSectorParser
                         transforms[foliageTransformIndex] = new VSTransform()
                         {
                             Position = transform.Position.ToSDXV3() +
-                                       nodeDataEntry.Position.ToSDXV3(),
+                                       nodeDataEntry.Transform.Position.ToSDXV3(),
                             Rotation = new Quaternion(transform.Rotation.X, transform.Rotation.Y,
                                 transform.Rotation.Z, transform.Rotation.W),
                             Scale = new Vector3(transform.Scale, transform.Scale, transform.Scale)
                         };
                         foliageTransformIndex++;
                     }
-                    nodeBoundingBox = new BoundingBox(instancedFoliageNode.FoliageLocalBounds.Min.ToSDXV3() + nodeDataEntry.Position.ToSDXV3(),
-                        instancedFoliageNode.FoliageLocalBounds.Max.ToSDXV3() + nodeDataEntry.Position.ToSDXV3());
+                    nodeBoundingBox = new BoundingBox(instancedFoliageNode.FoliageLocalBounds.Min.ToSDXV3() + nodeDataEntry.Transform.Position.ToSDXV3(),
+                        instancedFoliageNode.FoliageLocalBounds.Max.ToSDXV3() + nodeDataEntry.Transform.Position.ToSDXV3());
                     break;
                 case worldInstancedOccluderNode instancedOccluderNode:
                     transforms = new VSTransform[instancedOccluderNode.Buffer.Count];
@@ -373,8 +371,8 @@ public class VSSectorParser : IVSSectorParser
                         transforms = new VSTransform[1];
                         transforms[0] = new VSTransform()
                         {
-                            Position = nodeDataEntry.Position.ToSDXV3(),
-                            Rotation = nodeDataEntry.Orientation.ToSDXQ(),
+                            Position = nodeDataEntry.Transform.Position.ToSDXV3(),
+                            Rotation = nodeDataEntry.Transform.Orientation.ToSDXQ(),
                             Scale = nodeDataEntry.Scale.ToSDXV3()
                         };
                     }
@@ -383,7 +381,7 @@ public class VSSectorParser : IVSSectorParser
 
             nodeDataOut[nodeDataIndex] = new VSNodeData()
             {
-                NodeIndex = nodeDataEntry.NodeIndex,
+                NodeIndex = (int)(uint)nodeDataEntry.NodeIdx,
                 Transforms = transforms,
                 AABB = nodeBoundingBox
             };
