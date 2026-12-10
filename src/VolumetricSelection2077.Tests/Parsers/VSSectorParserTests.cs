@@ -72,7 +72,7 @@ public class VSSectorParserTests
         {
             Version = 62
         };
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cmesh = new CMesh
         {
@@ -108,7 +108,7 @@ public class VSSectorParserTests
         {
             Version = 62
         };
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cmesh = new CMesh
         {
@@ -151,13 +151,16 @@ public class VSSectorParserTests
         };
         sector.Nodes.Add(new CHandle<worldNode>(meshNode));
 
-        var nodeDataArray = new TestNodeDataArray
+        var nodeDataArray = new worldNodeDataBuffer()
         {
-            new worldNodeData
+            new worldCompiledNodeInstanceSetupInfo()
             {
-                NodeIndex = 0,
-                Position = new WVector4 { X = 10f, Y = 20f, Z = 30f, W = 1f },
-                Orientation = new WolvenKit.RED4.Types.Quaternion { I = 0, J = 0, K = 0, R = 1 },
+                NodeIdx = 0,
+                Transform =
+                {
+                    Position = new WVector4 { X = 10f, Y = 20f, Z = 30f, W = 1f },
+                    Orientation = new WolvenKit.RED4.Types.Quaternion { I = 0, J = 0, K = 0, R = 1 },
+                },
                 Scale = new WolvenKit.RED4.Types.Vector3 { X = 1, Y = 1, Z = 1 }
             }
         };
@@ -201,7 +204,7 @@ public class VSSectorParserTests
         sector.Nodes.Add(new CHandle<worldNode>(new worldStaticParticleNode { ParticleSystem = new CResourceAsyncReference<CParticleSystem>("base\\particle.particle") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldEntityNode { EntityTemplate = new CResourceAsyncReference<entEntityTemplate>("base\\entity.ent") }));
 
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cr2w = new CR2WFile();
         cr2w.RootChunk = sector;
@@ -210,7 +213,7 @@ public class VSSectorParserTests
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
-        Assert.Equal(12, result.Data.Nodes.Length);
+        Assert.Equal(11, result.Data.Nodes.Length);
         Assert.Equal("base\\instanced.mesh", result.Data.Nodes[0].ResourcePath);
         Assert.Equal("base\\occluder.mesh", result.Data.Nodes[1].ResourcePath);
         Assert.Equal("base\\terrain.mesh", result.Data.Nodes[2].ResourcePath);
@@ -221,8 +224,7 @@ public class VSSectorParserTests
         Assert.Equal("base\\decal.mt", result.Data.Nodes[7].ResourcePath);
         Assert.Equal("base\\effect.effect", result.Data.Nodes[8].ResourcePath);
         Assert.Equal("base\\particle.particle", result.Data.Nodes[9].ResourcePath);
-        Assert.Equal("base\\prefab.prefab", result.Data.Nodes[10].ResourcePath);
-        Assert.Equal("base\\entity.ent", result.Data.Nodes[11].ResourcePath);
+        Assert.Equal("base\\entity.ent", result.Data.Nodes[10].ResourcePath);
     }
 
     [Fact]
@@ -274,7 +276,7 @@ public class VSSectorParserTests
         collisionNode.CompiledData = CreateDataBuffer(collisionBuffer);
 
         sector.Nodes.Add(new CHandle<worldNode>(collisionNode));
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cr2w = new CR2WFile();
         cr2w.RootChunk = sector;
@@ -321,13 +323,16 @@ public class VSSectorParserTests
 
         sector.Nodes.Add(new CHandle<worldNode>(occluderNode));
 
-        var nodeDataArray = new TestNodeDataArray
+        var nodeDataArray = new worldNodeDataBuffer()
         {
-            new worldNodeData
+            new worldCompiledNodeInstanceSetupInfo()
             {
-                NodeIndex = 0,
-                Position = new WVector4(),
-                Orientation = new WolvenKit.RED4.Types.Quaternion { R = 1 },
+                NodeIdx = 0,
+                Transform =
+                {
+                    Position = new WVector4(),
+                    Orientation = new WolvenKit.RED4.Types.Quaternion { R = 1 },
+                },
                 Scale = new WolvenKit.RED4.Types.Vector3 { X = 1, Y = 1, Z = 1 }
             }
         };
@@ -357,7 +362,7 @@ public class VSSectorParserTests
             RootChunk = new worldStreamingSector
             {
                 Version = sectorVersion,
-                NodeData = CreateDataBuffer(new TestNodeDataArray())
+                NodeData = CreateDataBuffer(new worldNodeDataBuffer())
             }
         });
 
