@@ -18,6 +18,7 @@ using WQuaternion = WolvenKit.RED4.Types.Quaternion;
 using worldNodeData = WolvenKit.RED4.Archive.Buffer.worldNodeData;
 using Result = VolumetricSelection2077.Core.Models.Result;
 using WEnums = WolvenKit.RED4.Types.Enums;
+using V2310 = WolvenKit.RED4.Types.Legacy.V2310;
 
 namespace VolumetricSelection2077.Tests.Parsers;
 
@@ -67,7 +68,10 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithEmbeddedMesh_ParsesAndWritesToCache()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
 
         var cmesh = new CMesh
@@ -100,7 +104,10 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithEmbeddedMesh_CacheWriteFailure_ProducesWarning()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
 
         var cmesh = new CMesh
@@ -133,7 +140,10 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithValidSector_ParsesMeshNodesAndDefaultNodeData()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         var meshNode = new worldMeshNode
         {
             Mesh = new CResourceAsyncReference<CMesh>("base\\worlds\\test.mesh"),
@@ -175,8 +185,11 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_ParsesVariousNodeTypes()
     {
-        var sector = new worldStreamingSector();
-        sector.Nodes.Add(new CHandle<worldNode>(new worldInstancedMeshNode { Mesh = new CResourceAsyncReference<CMesh>("base\\instanced.mesh") }));
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
+        sector.Nodes.Add(new CHandle<worldNode>(new V2310.worldInstancedMeshNode { Mesh = new CResourceAsyncReference<CMesh>("base\\instanced.mesh") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldInstancedOccluderNode { Mesh = new CResourceAsyncReference<CMesh>("base\\occluder.mesh") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldTerrainMeshNode { MeshRef = new CResourceAsyncReference<CMesh>("base\\terrain.mesh") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldBendedMeshNode { Mesh = new CResourceAsyncReference<CMesh>("base\\bended.mesh") }));
@@ -186,7 +199,6 @@ public class VSSectorParserTests
         sector.Nodes.Add(new CHandle<worldNode>(new worldStaticDecalNode { Material = new CResourceAsyncReference<IMaterial>("base\\decal.mt") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldEffectNode { Effect = new CResourceAsyncReference<worldEffect>("base\\effect.effect") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldStaticParticleNode { ParticleSystem = new CResourceAsyncReference<CParticleSystem>("base\\particle.particle") }));
-        sector.Nodes.Add(new CHandle<worldNode>(new worldPrefabNode { Prefab = new CResourceAsyncReference<worldPrefab>("base\\prefab.prefab") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldEntityNode { EntityTemplate = new CResourceAsyncReference<entEntityTemplate>("base\\entity.ent") }));
 
         sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
@@ -216,7 +228,10 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_ParsesCollisionNodeWithActorsAndShapes()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         var collisionNode = new worldCollisionNode
         {
             SectorHash = 12345UL,
@@ -285,7 +300,10 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithInstancedOccluderTransforms_DecomposesMatrixTransforms()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         var occluderNode = new worldInstancedOccluderNode
         {
             Mesh = new CResourceAsyncReference<CMesh>("base\\occluder.mesh"),
@@ -326,5 +344,23 @@ public class VSSectorParserTests
         var nodeData = Assert.Single(result.Data.NodeData);
         var transform = Assert.Single(nodeData.Transforms);
         Assert.Equal(new Vector3(10, 20, 30), transform.Position);
+    }
+
+    [Theory]
+    [InlineData(68, true)]
+    [InlineData(62, true)]
+    [InlineData(14, false)]
+    public void ParseOnlySupportedVersions(int sectorVersion, bool shouldParse)
+    {
+        var result = CreateParser().ParseFromCR2W(new CR2WFile
+        {
+            RootChunk = new worldStreamingSector
+            {
+                Version = sectorVersion,
+                NodeData = CreateDataBuffer(new TestNodeDataArray())
+            }
+        });
+
+        Assert.Equal(shouldParse, result.Status == ResultStatus.Ok);
     }
 }
