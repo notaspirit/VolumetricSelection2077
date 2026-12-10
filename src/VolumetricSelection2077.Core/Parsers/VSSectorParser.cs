@@ -222,51 +222,38 @@ public class VSSectorParser : IVSSectorParser
                         transformsInstancedIndex++;
                     }
                     break;
+                case V2310.worldInstancedDestructibleMeshNode instancedDestructibleNode:
+                    var sharedTransforms = (CookedInstanceTransformsBuffer)instancedDestructibleNode.CookedInstanceTransforms.SharedDataBuffer.Chunk!.Buffer.Data!;
+                    transforms = new VSTransform[instancedDestructibleNode.CookedInstanceTransforms.NumElements];
+                    for (var i = 0; i < instancedDestructibleNode.CookedInstanceTransforms.NumElements; i++)
+                    {
+                        var transform = sharedTransforms.Transforms[(int)(instancedDestructibleNode.CookedInstanceTransforms.StartIndex + i)];
+                        transforms[i] = new VSTransform
+                        {
+                            Position = transform.Position.ToSDXV3() +
+                                       nodeDataEntry.Transform.Position.ToSDXV3(),
+                            Rotation = transform.Orientation.ToSDXQ() *
+                                       nodeDataEntry.Transform.Orientation.ToSDXQ(),
+                            Scale = nodeDataEntry.Scale.ToSDXV3()
+                        };
+                    }
+
+                    break;
                 case worldInstancedDestructibleMeshNode instancedDestructibleNode:
-                    try
+                    transforms = new VSTransform[instancedDestructibleNode.InstanceTransforms.Count];
+                    for (var i = 0; i < instancedDestructibleNode.InstanceTransforms.Count; i++)
                     {
-                        const string cookedTransformPropName = "cookedInstanceTransforms";
-                        if (instancedDestructibleNode.GetDynamicPropertyNames().Any(n => n == cookedTransformPropName))
+                        var transform = instancedDestructibleNode.InstanceTransforms[i];
+                        transforms[i] = new VSTransform
                         {
-                            var cookedTransforms =
-                                instancedDestructibleNode.GetProperty(cookedTransformPropName) as V2310.worldTransformBuffer;
-                            var sharedTransforms = (CookedInstanceTransformsBuffer)cookedTransforms!.SharedDataBuffer!.Chunk!.Buffer!.Data!;
-                            transforms = new VSTransform[cookedTransforms.NumElements];
-                            for (var i = 0; i < cookedTransforms!.NumElements; i++)
-                            {
-                                var transform = sharedTransforms!.Transforms[(int)(cookedTransforms.StartIndex + i)];
-                                transforms[i] = new VSTransform
-                                {
-                                    Position = transform.Position.ToSDXV3() +
-                                               nodeDataEntry.Transform.Position.ToSDXV3(),
-                                    Rotation = transform.Orientation.ToSDXQ() *
-                                               nodeDataEntry.Transform.Orientation.ToSDXQ(),
-                                    Scale = nodeDataEntry.Scale.ToSDXV3()
-                                };
-                            }
-                        }
-                        else
-                        {
-                            transforms = new VSTransform[instancedDestructibleNode.InstanceTransforms.Count];
-                            for (var i = 0; i < instancedDestructibleNode.InstanceTransforms.Count; i++)
-                            {
-                                var transform = instancedDestructibleNode.InstanceTransforms[i];
-                                transforms[i] = new VSTransform
-                                {
-                                    Position = transform.Position.ToSDXV3() +
-                                               nodeDataEntry.Transform.Position.ToSDXV3(),
-                                    Rotation = transform.Orientation.ToSDXQ() *
-                                               nodeDataEntry.Transform.Orientation.ToSDXQ(),
-                                    Scale = nodeDataEntry.Scale.ToSDXV3()
-                                };
-                            }
-                        }
+                            Position = transform.Position.ToSDXV3() +
+                                       nodeDataEntry.Transform.Position.ToSDXV3(),
+                            Rotation = transform.Orientation.ToSDXQ() *
+                                       nodeDataEntry.Transform.Orientation.ToSDXQ(),
+                            Scale = nodeDataEntry.Scale.ToSDXV3()
+                        };
                     }
-                    catch (Exception ex)
-                    {
-                        warnings.Add($"Failed to process worldInstancedDestructibleMeshNode with error: {ex}");
-                        goto DefaultLabel;
-                    }
+
                     break;
                 case worldFoliageNode instancedFoliageNode:
                     transforms = new VSTransform[instancedFoliageNode.PopulationSpanInfo.StancesCount];
