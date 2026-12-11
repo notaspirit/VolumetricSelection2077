@@ -25,6 +25,9 @@ public class Result
 
     public void AddMessage(string message)
     {
+        if (string.IsNullOrEmpty(message))
+            return;
+        
         if (string.IsNullOrEmpty(_message))
         {
             _message = message;

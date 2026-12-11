@@ -60,7 +60,7 @@ public static class CollisionCheckService
     /// <param name="actorTransform"></param>
     /// <param name="shapeTransform"></param>
     /// <returns></returns>
-    public static bool IsCollisonMeshInsideSelectionBox(VSMesh mesh, OrientedBoundingBox selectionBoxObb,
+    public static bool IsCollisionMeshInsideSelectionBox(VSMesh mesh, OrientedBoundingBox selectionBoxObb,
         BoundingBox selectionBoxAabb, VSTransform actorTransform, VSTransform shapeTransform)
     {
         // only working way to apply actor and shape transform
@@ -90,7 +90,7 @@ public static class CollisionCheckService
     /// <param name="selectionBoxAabb"></param>
     /// <param name="selectionBoxObb"></param>
     /// <returns></returns>
-    public static bool IsCollisionBoxInsideSelectionBox(VSActorShape shape, VSTransform actorTransform, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
+    public static bool IsCollisionBoxInsideSelectionBox(VSCollisionBoxShape shape, VSTransform actorTransform, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
     {
         // only working way to apply actor and shape transform
         Matrix shapeTransformMatrix = Matrix.Scaling(new Vector3(1,1,1)) * 
@@ -128,7 +128,7 @@ public static class CollisionCheckService
     /// <param name="selectionBoxAabb"></param>
     /// <param name="selectionBoxObb"></param>
     /// <returns></returns>
-    public static bool IsCollisionCapsuleInsideSelectionBox(VSActorShape shape, VSTransform actorTransform, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
+    public static bool IsCollisionCapsuleInsideSelectionBox(VSCollisionCapsuleShape shape, VSTransform actorTransform, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
     {
         float height = shape.Transform.Scale.Y + 2 * actorTransform.Scale.X;   
         Vector3 shapeSizeAsBox = new Vector3(shape.Transform.Scale.X, shape.Transform.Scale.X, height / 2f);
@@ -168,7 +168,7 @@ public static class CollisionCheckService
     /// <param name="actorTransform"></param>
     /// <param name="selectionBoxObb"></param>
     /// <returns></returns>
-    public static bool IsCollisionSphereInsideSelectionBox(VSActorShape shape, VSTransform actorTransform,
+    public static bool IsCollisionSphereInsideSelectionBox(VSCollisionSphereShape shape, VSTransform actorTransform,
         OrientedBoundingBox selectionBoxObb)
     {
         Matrix shapeTransformMatrix = Matrix.Scaling(new Vector3(1,1,1)) * 

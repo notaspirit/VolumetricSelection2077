@@ -38,7 +38,7 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionBoxInsideSelectionBox_TrueWhenOverlapping()
     {
-        var shape = new VSActorShape
+        var shape = new VSCollisionShape
         {
             Transform = Transform(),
             ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Box
@@ -51,7 +51,7 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionBoxInsideSelectionBox_FalseWhenDisjoint()
     {
-        var shape = new VSActorShape
+        var shape = new VSCollisionShape
         {
             Transform = Transform(),
             ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Box
@@ -64,7 +64,7 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionCapsuleInsideSelectionBox_TrueWhenOverlapping()
     {
-        var shape = new VSActorShape
+        var shape = new VSCollisionShape
         {
             Transform = Transform(scale: new Vector3(1, 2, 1)),
             ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Capsule
@@ -77,7 +77,7 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionCapsuleInsideSelectionBox_FalseWhenDisjoint()
     {
-        var shape = new VSActorShape
+        var shape = new VSCollisionShape
         {
             Transform = Transform(scale: new Vector3(1, 2, 1)),
             ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Capsule
@@ -90,7 +90,7 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionSphereInsideSelectionBox_TrueWhenOverlapping()
     {
-        var shape = new VSActorShape
+        var shape = new VSCollisionShape
         {
             Transform = Transform(scale: new Vector3(1)),
             ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Sphere
@@ -103,7 +103,7 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionSphereInsideSelectionBox_FalseWhenDisjoint()
     {
-        var shape = new VSActorShape
+        var shape = new VSCollisionShape
         {
             Transform = Transform(scale: new Vector3(1)),
             ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Sphere
@@ -158,10 +158,10 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisonMeshInsideSelectionBox_AppliesActorAndShapeTransforms()
     {
-        Assert.True(CollisionCheckService.IsCollisonMeshInsideSelectionBox(
+        Assert.True(CollisionCheckService.IsCollisionMeshInsideSelectionBox(
             UnitMesh(), SelectionObb, SelectionAabb, Transform(), Transform()));
 
-        Assert.False(CollisionCheckService.IsCollisonMeshInsideSelectionBox(
+        Assert.False(CollisionCheckService.IsCollisionMeshInsideSelectionBox(
             UnitMesh(), SelectionObb, SelectionAabb, Transform(new Vector3(100)), Transform()));
     }
 }

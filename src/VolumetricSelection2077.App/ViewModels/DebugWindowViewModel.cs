@@ -26,8 +26,7 @@ public class DebugWindowViewModel
             {nameof(TestLoggerRefactor), sp.GetRequiredService<TestLoggerRefactor>()},
             {nameof(TestPathValidator), sp.GetRequiredService<TestPathValidator>()},
             {nameof(TestSectorAABBTime), sp.GetRequiredService<TestSectorAABBTime>()},
-            {nameof(TestShpereCheck), sp.GetRequiredService<TestShpereCheck>()},
-            {nameof(TestWheezeKitSerialization), sp.GetRequiredService<TestWheezeKitSerialization>()},
+            {nameof(TestWheezeKitSerialization), sp.GetRequiredService<TestWheezeKitSerialization>()}
         };
     }
 }

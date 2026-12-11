@@ -80,7 +80,6 @@ public partial class App : Application
         hostBuilder.Services.AddTransient<TestLoggerRefactor>();
         hostBuilder.Services.AddTransient<TestPathValidator>();
         hostBuilder.Services.AddTransient<TestSectorAABBTime>();
-        hostBuilder.Services.AddTransient<TestShpereCheck>();
         hostBuilder.Services.AddTransient<TestWheezeKitSerialization>();
         hostBuilder.Services.AddTransient<Benchmarking>();
         

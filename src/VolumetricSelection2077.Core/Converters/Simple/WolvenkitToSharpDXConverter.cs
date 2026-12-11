@@ -1,9 +1,18 @@
 using SharpDX;
+using WolvenKit.RED4.Types;
+using Quaternion = SharpDX.Quaternion;
+using Vector3 = SharpDX.Vector3;
+using Vector4 = SharpDX.Vector4;
 
 namespace VolumetricSelection2077.Core.Converters.Simple;
 
 public static class WolvenkitToSharpDXConverter
 {
+    public static Vector3 ToSDXV3(this WorldPosition position)
+    {
+        return new Vector3(position.X, position.Y, position.Z);
+    }
+    
     public static Vector3 ToSDXV3(this WolvenKit.RED4.Types.Vector3 vector)
     {
         return new Vector3(vector.X, vector.Y, vector.Z);

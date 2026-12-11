@@ -210,140 +210,43 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
 
             var sector = sectorResult.Data;
             var sectorInfo = new VSSectorInfo();
-            var min = new Vector3(float.MaxValue);
-            var max = new Vector3(float.MinValue);
+            var sectorBounds = new Vector3MinMax();
 
             foreach (var nodeDataEntry in sector.NodeData)
             {
-                var node = sector.Nodes[nodeDataEntry.NodeIndex];
+                object node = sector.Nodes[nodeDataEntry.NodeIndex];
 
-                if ((node.ResourcePath?.EndsWith(".mesh", StringComparison.Ordinal) ?? false) ||
-                    (node.ResourcePath?.EndsWith(".w2mesh", StringComparison.Ordinal) ?? false))
+                if (node is VSCookedNode cookedNode)
                 {
-                    var meshResult = _gameFileService.GetResource<VSMesh>(node.ResourcePath!);
-                    if (meshResult.Status == ResultStatus.Error || meshResult.Data == null)
+                    if (nodeDataEntry.InnerNodeIndex < cookedNode.InnerNodes.Length)
+                        node = cookedNode.InnerNodes[nodeDataEntry.InnerNodeIndex];
+                    else
                     {
-                        if (verbose)
-                        {
-                            result.Status = ResultStatus.Warning;
-                            result.AddMessage(
-                                $"Failed to get mesh {node.ResourcePath}, using only position data: {meshResult.Message}");
-                        }
-                        foreach (var transform in nodeDataEntry.Transforms)
-                        {
-                            min = Vector3.Min(min, transform.Position);
-                            max = Vector3.Max(max, transform.Position);
-                        }
-                        continue;
-                    }
-
-                    var mesh = meshResult.Data;
-                    foreach (var transform in nodeDataEntry.Transforms)
-                    {
-                        var transformMatrix = Matrix.Scaling(transform.Scale) *
-                                              Matrix.RotationQuaternion(transform.Rotation) *
-                                              Matrix.Translation(transform.Position);
-
-                        foreach (var submesh in mesh.SubMeshes)
-                        {
-                            var transformedObb = new OrientedBoundingBox(submesh.BoundingBox);
-                            transformedObb.Transform(transformMatrix);
-                            foreach (var corner in transformedObb.GetCorners())
-                            {
-                                min = Vector3.Min(min, corner);
-                                max = Vector3.Max(max, corner);
-                            }
-                        }
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"Nodedata at index {sector.NodeData.IndexOf(nodeDataEntry)} inner node index {nodeDataEntry.InnerNodeIndex} is out of range. Using positional data only.");
                     }
                 }
-                else if (node.Actors != null)
+                
+                switch (node)
                 {
-                    foreach (var actor in node.Actors)
-                    {
-                        var actorTransformMatrix = Matrix.Scaling(actor.Transform.Scale) *
-                                                   Matrix.RotationQuaternion(actor.Transform.Rotation) *
-                                                   Matrix.Translation(actor.Transform.Position);
-
-                        foreach (var shape in actor.Shapes)
-                        {
-                            var shapeTransformMatrix = Matrix.Scaling(new Vector3(1, 1, 1)) *
-                                                       Matrix.RotationQuaternion(shape.Transform.Rotation) *
-                                                       Matrix.Translation(shape.Transform.Position);
-                            var summedTransformMatrix = shapeTransformMatrix * actorTransformMatrix;
-                            switch (shape.ShapeType)
-                            {
-                                case WEnums.physicsShapeType.TriangleMesh:
-                                case WEnums.physicsShapeType.ConvexMesh:
-                                    if (node.SectorHash is not ulong sectorHash ||
-                                        shape.Hash is not ulong shapeHash)
-                                    {
-                                        if (verbose)
-                                        {
-                                            result.Status = ResultStatus.Warning;
-                                            result.AddMessage(
-                                                $"Node data entry contains invalid sector hash {node.SectorHash} or shape hash {shape.Hash}, using only position data");
-                                        }
-                                        AddPositionBounds(ref min, ref max, shape.Transform.Position + actor.Transform.Position);
-                                        continue;
-                                    }
-
-                                    var collisionMeshResult = await _gameFileService.GetPhysXMesh(sectorHash, shapeHash);
-                                    if (collisionMeshResult.Status == ResultStatus.Error || collisionMeshResult.Data == null)
-                                    {
-                                        if (verbose)
-                                        {
-                                            result.Status = ResultStatus.Warning;
-                                            result.AddMessage(
-                                                $"Failed to get collision mesh at sector hash {sectorHash} : shape hash {shapeHash}, using only position data: {collisionMeshResult.Message}");
-                                        }
-                                        AddPositionBounds(ref min, ref max, shape.Transform.Position + actor.Transform.Position);
-                                        continue;
-                                    }
-
-                                    foreach (var submesh in collisionMeshResult.Data.SubMeshes)
-                                    {
-                                        var obb = new OrientedBoundingBox(submesh.BoundingBox);
-                                        obb.Transform(summedTransformMatrix);
-                                        AddObbBounds(ref min, ref max, obb);
-                                    }
-                                    break;
-                                case WEnums.physicsShapeType.Box:
-                                    var collisionBox = new OrientedBoundingBox(-shape.Transform.Scale, shape.Transform.Scale);
-                                    collisionBox.Transform(summedTransformMatrix);
-                                    AddObbBounds(ref min, ref max, collisionBox);
-                                    break;
-                                case WEnums.physicsShapeType.Capsule:
-                                    var height = shape.Transform.Scale.Y + 2 * actor.Transform.Scale.X;
-                                    var shapeSizeAsBox = new Vector3(shape.Transform.Scale.X, shape.Transform.Scale.X, height / 2f);
-
-                                    var capsuleObb = new OrientedBoundingBox(-shapeSizeAsBox, shapeSizeAsBox);
-                                    capsuleObb.Transform(summedTransformMatrix);
-                                    AddObbBounds(ref min, ref max, capsuleObb);
-                                    break;
-                                case WEnums.physicsShapeType.Sphere:
-                                    var sphereObb = new OrientedBoundingBox(new Vector3(-shape.Transform.Scale.X), new Vector3(shape.Transform.Scale.X));
-                                    sphereObb.Transform(summedTransformMatrix);
-                                    AddObbBounds(ref min, ref max, sphereObb);
-                                    break;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    foreach (var transform in nodeDataEntry.Transforms)
-                    {
-                        min = Vector3.Min(min, transform.Position);
-                        max = Vector3.Max(max, transform.Position);
-                    }
+                    case IVSResourceNode resNode:
+                        var resNodeResult = ApplyResourceNode(resNode, nodeDataEntry, sectorBounds, verbose);
+                        result.Status = resNodeResult.Status > result.Status ? resNodeResult.Status : result.Status;
+                        result.AddMessage(resNodeResult.Message);
+                        break;
+                    case IVSCollisionNode collisionNode:
+                        var colNodeResult = await ApplyCollisionNode(collisionNode, sectorBounds, verbose);
+                        result.Status = colNodeResult.Status > result.Status ? colNodeResult.Status : result.Status;
+                        result.AddMessage(colNodeResult.Message);
+                        break;
+                    default:
+                        sectorBounds.AddPoints(nodeDataEntry.Transforms);
+                        break;
                 }
             }
+            
 
-            var bb = min == max
-                ? new BoundingBox(min - new Vector3(1, 1, 1), max + new Vector3(1, 1, 1))
-                : new BoundingBox(min, max);
-
-            sectorInfo.BoundingBox = bb;
+            sectorInfo.BoundingBox = sectorBounds.GetBoundingBox(1);
 
             if (database != null)
                 _cacheService.WriteEntry(new WriteCacheRequest(sectorPath, MessagePackSerializer.Serialize(sectorInfo), database.Value));
@@ -372,12 +275,6 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
                 .Select(y => y.FileName))
             .ToList();
 
-    private static void AddPositionBounds(ref Vector3 min, ref Vector3 max, Vector3 position)
-    {
-        min = Vector3.Min(min, position);
-        max = Vector3.Max(max, position);
-    }
-
     private static void AddObbBounds(ref Vector3 min, ref Vector3 max, OrientedBoundingBox obb)
     {
         foreach (var corner in obb.GetCorners())
@@ -385,5 +282,120 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
             min = Vector3.Min(min, corner);
             max = Vector3.Max(max, corner);
         }
+    }
+
+    private Result ApplyResourceNode(IVSResourceNode resourceNode, VSNodeData nodeData, Vector3MinMax sectorBounds, bool verbose = false)
+    {
+        var result = new Result();
+        var lowerExt = Path.GetExtension(resourceNode.ResourcePath.ToLowerInvariant());
+
+        switch (lowerExt)
+        {
+            case ".mesh":
+            case ".w2mesh":
+            {
+                var meshResult = _gameFileService.GetResource<VSMesh>(resourceNode.ResourcePath);
+                if (meshResult.Status == ResultStatus.Error || meshResult.Data == null)
+                {
+                    if (verbose)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage(
+                            $"Failed to get mesh {resourceNode.ResourcePath}, using only position data: {meshResult.Message}");
+                    }
+                    
+                    sectorBounds.AddPoints(nodeData.Transforms);
+                    return result;
+                }
+
+                var mesh = meshResult.Data;
+                foreach (var transform in nodeData.Transforms)
+                {
+                    var transformMatrix = Matrix.Scaling(transform.Scale) *
+                                          Matrix.RotationQuaternion(transform.Rotation) *
+                                          Matrix.Translation(transform.Position);
+
+                    foreach (var submesh in mesh.SubMeshes)
+                    {
+                        var transformedObb = new OrientedBoundingBox(submesh.BoundingBox);
+                        transformedObb.Transform(transformMatrix);
+                        sectorBounds.AddPoints(transformedObb.GetCorners());
+                    }
+                }
+
+                break;
+            }
+            default:
+                sectorBounds.AddPoints(nodeData.Transforms);
+                break;
+        }
+
+        return result;
+    }
+
+    private async Task<Result> ApplyCollisionNode(IVSCollisionNode collisionNode, Vector3MinMax sectorBounds, bool verbose = false)
+    {
+        var result = new Result();
+        
+        foreach (var actor in collisionNode.Actors)
+        {
+            var actorTransformMatrix = Matrix.Scaling(actor.Transform.Scale) *
+                                       Matrix.RotationQuaternion(actor.Transform.Rotation) *
+                                       Matrix.Translation(actor.Transform.Position);
+
+            foreach (var shape in actor.Shapes)
+            {
+                var shapeTransformMatrix = Matrix.Scaling(new Vector3(1, 1, 1)) *
+                                           Matrix.RotationQuaternion(shape.Transform.Rotation) *
+                                           Matrix.Translation(shape.Transform.Position);
+                var summedTransformMatrix = shapeTransformMatrix * actorTransformMatrix;
+                switch (shape)
+                {
+                    case VSCollisionMeshShape meshShape:
+                        var collisionMeshResult = await _gameFileService.GetPhysXMesh(collisionNode.SectorHash, meshShape.Hash);
+                        if (collisionMeshResult.Status == ResultStatus.Error || collisionMeshResult.Data == null)
+                        {
+                            if (verbose)
+                            {
+                                result.Status = ResultStatus.Warning;
+                                result.AddMessage(
+                                    $"Failed to get collision mesh at sector hash {collisionNode.SectorHash} : shape hash {meshShape.Hash}, using only position data: {collisionMeshResult.Message}");
+                            }
+                            sectorBounds.AddPoints(shape.Transform.Position + actor.Transform.Position);
+                            continue;
+                        }
+
+                        foreach (var submesh in collisionMeshResult.Data.SubMeshes)
+                        {
+                            var obb = new OrientedBoundingBox(submesh.BoundingBox);
+                            obb.Transform(summedTransformMatrix);
+                            sectorBounds.AddPoints(obb.GetCorners());
+                        }
+                        break;
+                    case VSCollisionBoxShape:
+                        var collisionBox = new OrientedBoundingBox(-shape.Transform.Scale, shape.Transform.Scale);
+                        collisionBox.Transform(summedTransformMatrix);
+                        sectorBounds.AddPoints(collisionBox.GetCorners());
+                        break;
+                    case VSCollisionCapsuleShape:
+                        var height = shape.Transform.Scale.Y + 2 * actor.Transform.Scale.X;
+                        var shapeSizeAsBox = new Vector3(shape.Transform.Scale.X, shape.Transform.Scale.X, height / 2f);
+
+                        var capsuleObb = new OrientedBoundingBox(-shapeSizeAsBox, shapeSizeAsBox);
+                        capsuleObb.Transform(summedTransformMatrix);
+                        sectorBounds.AddPoints(capsuleObb.GetCorners());
+                        break;
+                    case VSCollisionSphereShape:
+                        var sphereObb = new OrientedBoundingBox(new Vector3(-shape.Transform.Scale.X), new Vector3(shape.Transform.Scale.X));
+                        sphereObb.Transform(summedTransformMatrix);
+                        sectorBounds.AddPoints(sphereObb.GetCorners());
+                        break;
+                    default:
+                        throw new NotImplementedException($"Collision Shape {shape.GetType()} is not supported");
+                }
+            }
+        }
+
+        return result;
     }
 }

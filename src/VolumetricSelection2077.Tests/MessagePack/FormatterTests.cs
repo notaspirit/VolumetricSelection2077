@@ -98,7 +98,7 @@ public class FormatterTests
                             },
                             Shapes =
                             [
-                                new VSActorShape
+                                new VSCollisionShape
                                 {
                                     Transform = new VSTransform
                                     {

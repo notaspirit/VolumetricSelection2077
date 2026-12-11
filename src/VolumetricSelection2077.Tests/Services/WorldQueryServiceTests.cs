@@ -377,7 +377,7 @@ public class WorldQueryServiceTests
                 Transform = Transform(),
                 Shapes =
                 [
-                    new VSActorShape
+                    new VSCollisionShape
                     {
                         Transform = Transform(scale: new Vector3(1)),
                         ShapeType = WEnums.physicsShapeType.Sphere
@@ -409,7 +409,7 @@ public class WorldQueryServiceTests
                 Transform = Transform(),
                 Shapes =
                 [
-                    new VSActorShape
+                    new VSCollisionShape
                     {
                         Transform = Transform(),
                         Hash = 2,

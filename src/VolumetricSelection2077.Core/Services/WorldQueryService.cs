@@ -4,6 +4,7 @@ using VolumetricSelection2077.Core.Components;
 using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Extensions;
 using VolumetricSelection2077.Core.Models;
+using Result = SharpDX.Result;
 using WEnums = WolvenKit.RED4.Types.Enums;
 
 namespace VolumetricSelection2077.Core.Services;
@@ -262,14 +263,40 @@ public class WorldQueryService : IWorldQueryService
                     Type = node.Type
                 }
             };
+
+        object resolvedNode;
+
+        var result = new Result<AxlRemovalNodeDeletion>();
         
-        if (IsMeshNode(node))
-            return QueryMeshNode(nodeData, node, nodeDataIndex, query);
+        if (node is VSCookedNode cookedNode)
+        {
+            if (nodeData.InnerNodeIndex < cookedNode.InnerNodes.Length)
+                resolvedNode = cookedNode.InnerNodes[nodeData.InnerNodeIndex];
+            else
+            {
+                resolvedNode = node;
+                result.Status = ResultStatus.Warning;
+                result.AddMessage($"Nodedata at index {nodeDataIndex} inner node index {nodeData.InnerNodeIndex} is out of range. Using root node only.");
+            }
+        }
+        else
+        {
+            resolvedNode = node;
+        }
 
-        if (node is { SectorHash: not null, Actors.Length: > 0 })
-            return await QueryActorNode(nodeData, node, nodeDataIndex, query);
+        var queryResult = resolvedNode switch
+        {
+            VSResourceNode resourceNode when IsMeshNode(resourceNode) => QueryMeshNode(nodeData, resourceNode, node.Type,
+                nodeDataIndex, query),
+            VSCollisionNode collisionNode => await QueryActorNode(collisionNode, node.Type, nodeDataIndex, query),
+            _ => QueryTransformNode(nodeData, node, nodeDataIndex, query)
+        };
 
-        return QueryTransformNode(nodeData, node, nodeDataIndex, query);
+        result.Status = result.Status > queryResult.Status ? result.Status : queryResult.Status;
+        result.AddMessage(queryResult.Message);
+        result.Data = queryResult.Data;
+        
+        return result;
     }
 
     /// <summary>
@@ -279,10 +306,10 @@ public class WorldQueryService : IWorldQueryService
     /// <returns>
     /// <c>true</c> if the resource path ends with <c>.mesh</c> or <c>.w2mesh</c>; otherwise <c>false</c>.
     /// </returns>
-    private static bool IsMeshNode(VSNode node)
+    private static bool IsMeshNode(IVSResourceNode node)
     {
-        return (node.ResourcePath?.EndsWith(@".mesh", StringComparison.Ordinal) ?? false) ||
-               (node.ResourcePath?.EndsWith(@".w2mesh", StringComparison.Ordinal) ?? false);
+        return node.ResourcePath.EndsWith(".mesh", StringComparison.OrdinalIgnoreCase) ||
+               node.ResourcePath.EndsWith(".w2mesh", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -290,6 +317,7 @@ public class WorldQueryService : IWorldQueryService
     /// </summary>
     /// <param name="nodeData">Transform and bounds data for the node.</param>
     /// <param name="node">Node metadata containing the mesh resource path and type.</param>
+    /// <param name="type">Real node type</param>
     /// <param name="nodeDataIndex">Index of the node data entry within the sector.</param>
     /// <param name="query">The selection query containing the bounds.</param>
     /// <returns>
@@ -300,7 +328,8 @@ public class WorldQueryService : IWorldQueryService
     /// Returns a <see cref="ResultStatus.Error"/> result when the mesh resource cannot be loaded.
     /// </remarks>
     private Result<AxlRemovalNodeDeletion> QueryMeshNode(VSNodeData nodeData,
-        VSNode node,
+        IVSResourceNode node,
+        string type,
         int nodeDataIndex,
         VSQuery query)
     {
@@ -334,11 +363,11 @@ public class WorldQueryService : IWorldQueryService
 
         result.Data = new AxlRemovalNodeDeletion
         {
-            Type = node.Type,
+            Type = type,
             Index = nodeDataIndex
         };
 
-        if (InstancedMeshNodes.Contains(node.Type))
+        if (InstancedMeshNodes.Contains(type))
         {
             result.Data.ActorDeletions = matchingInstances;
             result.Data.ExpectedActors = nodeData.Transforms.Length;
@@ -350,9 +379,9 @@ public class WorldQueryService : IWorldQueryService
     /// <summary>
     /// Queries a collision node by testing each actor's collision shapes against the selection volume.
     /// </summary>
-    /// <param name="nodeData">Transform and bounds data for the node.</param>
     /// <param name="node">Node metadata containing the collision actors and sector hash.</param>
     /// <param name="nodeDataIndex">Index of the node data entry within the sector.</param>
+    /// <param name="type">Real node type</param>
     /// <param name="query">The selection query containing the bounds.</param>
     /// <returns>
     /// A result whose <c>Data</c> contains the node deletion with the matching actor indices. The result is
@@ -362,8 +391,8 @@ public class WorldQueryService : IWorldQueryService
     /// Warnings from individual actors are aggregated into the result message, and the result status is
     /// <see cref="ResultStatus.Warning"/> when any actor reports one.
     /// </remarks>
-    private async Task<Result<AxlRemovalNodeDeletion>> QueryActorNode(VSNodeData nodeData,
-        VSNode node,
+    private async Task<Result<AxlRemovalNodeDeletion>> QueryActorNode(IVSCollisionNode node,
+        string type,
         int nodeDataIndex,
         VSQuery query)
     {
@@ -375,7 +404,7 @@ public class WorldQueryService : IWorldQueryService
         List<int> actorRemovals = [];
         var actorIndex = 0;
 
-        foreach (var actor in node.Actors!)
+        foreach (var actor in node.Actors)
         {
             var actorResult = await ShouldRemoveActor(node, actor, actorIndex, nodeDataIndex, query);
 
@@ -397,9 +426,9 @@ public class WorldQueryService : IWorldQueryService
         result.Data = new AxlRemovalNodeDeletion
         {
             Index = nodeDataIndex,
-            Type = node.Type,
+            Type = type,
             ActorDeletions = actorRemovals,
-            ExpectedActors = node.Actors!.Length
+            ExpectedActors = node.Actors.Length
         };
         return result;
     }
@@ -417,7 +446,7 @@ public class WorldQueryService : IWorldQueryService
     /// <c>false</c>. Failed collision mesh loads produce a <see cref="ResultStatus.Warning"/> with the
     /// details in the message.
     /// </returns>
-    private async Task<Result<bool>> ShouldRemoveActor(VSNode node,
+    private async Task<Result<bool>> ShouldRemoveActor(IVSCollisionNode node,
         VSCollisionActor actor,
         int actorIndex,
         int nodeDataIndex,
@@ -432,11 +461,10 @@ public class WorldQueryService : IWorldQueryService
         var shapeIndex = 0;
         foreach (var shape in actor.Shapes)
         {
-            switch (shape.ShapeType)
+            switch (shape)
             {
-                case WEnums.physicsShapeType.TriangleMesh:
-                case WEnums.physicsShapeType.ConvexMesh:
-                    var collisionMeshResult = await _gameFileService.GetPhysXMesh((ulong)node.SectorHash!, (ulong)shape.Hash!);
+                case VSCollisionMeshShape meshShape:
+                    var collisionMeshResult = await _gameFileService.GetPhysXMesh(node.SectorHash, meshShape.Hash);
                     if (collisionMeshResult.Status == ResultStatus.Error || collisionMeshResult.Data == null)
                     {
                         result.Status = ResultStatus.Warning;
@@ -444,28 +472,28 @@ public class WorldQueryService : IWorldQueryService
                         break;
                     }
 
-                    if (CollisionCheckService.IsCollisonMeshInsideSelectionBox(collisionMeshResult.Data, query.OBB, query.AABB, actor.Transform, shape.Transform))
+                    if (CollisionCheckService.IsCollisionMeshInsideSelectionBox(collisionMeshResult.Data, query.OBB, query.AABB, actor.Transform, shape.Transform))
                     {
                         result.Data = true;
                         return result;
                     }
                     break;
-                case WEnums.physicsShapeType.Box:
-                    if (CollisionCheckService.IsCollisionBoxInsideSelectionBox(shape, actor.Transform, query.AABB, query.OBB))
+                case VSCollisionBoxShape collisionBoxShape:
+                    if (CollisionCheckService.IsCollisionBoxInsideSelectionBox(collisionBoxShape, actor.Transform, query.AABB, query.OBB))
                     {
                         result.Data = true;
                         return result;
                     }
                     break;
-                case WEnums.physicsShapeType.Capsule:
-                    if (CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(shape, actor.Transform, query.AABB, query.OBB))
+                case VSCollisionCapsuleShape collisionCapsuleShape:
+                    if (CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(collisionCapsuleShape, actor.Transform, query.AABB, query.OBB))
                     {
                         result.Data = true;
                         return result;
                     }
                     break;
-                case WEnums.physicsShapeType.Sphere:
-                    if (CollisionCheckService.IsCollisionSphereInsideSelectionBox(shape, actor.Transform, query.OBB))
+                case VSCollisionSphereShape collisionSphereShape:
+                    if (CollisionCheckService.IsCollisionSphereInsideSelectionBox(collisionSphereShape, actor.Transform, query.OBB))
                     {
                         result.Data = true;
                         return result;

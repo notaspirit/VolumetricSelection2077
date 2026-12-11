@@ -7,7 +7,24 @@ public class ResourcePathFilter : IVSNodeQueryFilter
 {
     public List<string> ResourcePathRegexPatterns = [];
     public bool Required { get; set; } = false;
-    
-    public bool Filter(VSNodeData nodeData, VSNode node, int index) => ResourcePathRegexPatterns.Count == 0 ||
-                                                                             ResourcePathRegexPatterns.Any(rg => Regex.IsMatch(node.ResourcePath ?? "", rg));
+
+    public bool Filter(VSNodeData nodeData, VSNode node, int index)
+    {
+        if (ResourcePathRegexPatterns.Count == 0)
+            return true;
+        
+        var resNode = node switch
+        {
+            IVSResourceNode resourceNode => resourceNode,
+            VSCookedNode cookedNode when nodeData.InnerNodeIndex < cookedNode.InnerNodes.Length &&
+                                         cookedNode.InnerNodes[nodeData.InnerNodeIndex] is IVSResourceNode
+                                             innerResourceNode => innerResourceNode,
+            _ => null
+        };
+
+        if (resNode is null)
+            return false;
+        
+        return ResourcePathRegexPatterns.Any(rg => Regex.IsMatch(resNode.ResourcePath, rg));
+    }
 }

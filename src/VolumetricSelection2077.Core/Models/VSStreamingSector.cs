@@ -37,28 +37,80 @@ namespace VolumetricSelection2077.Core.Models
         public int NodeIndex { get; set; }
         
         [Key(2)]
+        public int InnerNodeIndex { get; set; }
+        
+        [Key(3)]
         public BoundingBox? AABB { get; set; }
     }
+    
+    [Union(0, typeof(VSInnerCollisionNode))]
+    [Union(1, typeof(VSInnerResourceNode))]
+    public interface IVSInnterNode { }
+    public interface IVSCollisionNode
+    {
+        ulong SectorHash { get; set; }
+        VSCollisionActor[] Actors { get; set; }
+    }
 
+    public interface IVSResourceNode
+    {
+        string ResourcePath { get; set; }
+    }
+    
+    [Union(0, typeof(VSCollisionNode))]
+    [Union(1, typeof(VSResourceNode))]
+    [Union(2, typeof(VSCookedNode))]
     [MessagePackObject]
     public class VSNode
     {
-        [Key(0)]
-        public string Type { get; set; }
+        [Key(0)] 
+        public string Type { get; set; } = "worldNode";
     
         [Key(1)]
-        public string? ResourcePath { get; set; }
-    
-        [Key(2)]
-        public VSCollisionActor[]? Actors { get; set; }
-    
-        [Key(3)]
-        public ulong? SectorHash { get; set; }
-    
-        [Key(4)]
-        public string? DebugName { get; set; }
+        public string DebugName { get; set; } = "";
     }
 
+    [MessagePackObject]
+    public class VSCookedNode : VSNode
+    {
+        [Key(10)]
+        public IVSInnterNode[] InnerNodes { get; set; }
+    }
+    
+    [MessagePackObject]
+    public class VSCollisionNode : VSNode, IVSCollisionNode
+    {
+        [Key(10)]
+        public ulong SectorHash { get; set; }
+
+        [Key(11)] 
+        public VSCollisionActor[] Actors { get; set; } = [];
+    }
+
+    [MessagePackObject]
+    public class VSResourceNode : VSNode, IVSResourceNode
+    {
+        [Key(100)] 
+        public string ResourcePath { get; set; } = "";
+    }
+
+    [MessagePackObject]
+    public class VSInnerResourceNode : IVSInnterNode, IVSResourceNode
+    {
+        [Key(0)]
+        public string ResourcePath { get; set; } = "";
+    }
+    
+    [MessagePackObject]
+    public class VSInnerCollisionNode : IVSInnterNode, IVSCollisionNode
+    {
+        [Key(10)]
+        public ulong SectorHash { get; set; }
+
+        [Key(11)] 
+        public VSCollisionActor[] Actors { get; set; } = [];
+    }
+    
     [MessagePackObject]
     public class VSCollisionActor
     {
@@ -66,20 +118,43 @@ namespace VolumetricSelection2077.Core.Models
         public required VSTransform Transform { get; set; }
     
         [Key(1)]
-        public VSActorShape[] Shapes { get; set; }
+        public VSCollisionShape[] Shapes { get; set; }
     }
 
+    [Union(0, typeof(VSCollisionBoxShape))]
+    [Union(1, typeof(VSCollisionCapsuleShape))]
+    [Union(2, typeof(VSCollisionSphereShape))]
+    [Union(3, typeof(VSCollisionMeshShape))]
     [MessagePackObject]
-    public class VSActorShape
+    public abstract class VSCollisionShape
     {
         [Key(0)]
         public required VSTransform Transform { get; set; }
-    
-        [Key(1)]
-        public ulong? Hash { get; set; }
-    
-        [Key(2)]
-        public WEnums.physicsShapeType ShapeType { get; set; }
     }
 
+    [MessagePackObject]
+    public class VSCollisionMeshShape : VSCollisionShape
+    {
+        [Key(10)]
+        public ulong Hash { get; set; }
+    }
+    
+    [MessagePackObject]
+    public class VSCollisionBoxShape : VSCollisionShape
+    {
+
+    }
+
+    [MessagePackObject]
+    public class VSCollisionCapsuleShape : VSCollisionShape
+    {
+
+    }
+    
+    [MessagePackObject]
+    public class VSCollisionSphereShape : VSCollisionShape
+    {
+
+    }
+    
 }
