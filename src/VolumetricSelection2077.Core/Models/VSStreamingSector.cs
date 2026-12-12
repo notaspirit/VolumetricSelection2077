@@ -128,8 +128,8 @@ namespace VolumetricSelection2077.Core.Models
     [MessagePackObject]
     public abstract class VSCollisionShape
     {
-        [Key(0)]
-        public required VSTransform Transform { get; set; }
+        [Key(0)] 
+        public VSTransform Transform { get; set; } = new();
     }
 
     [MessagePackObject]

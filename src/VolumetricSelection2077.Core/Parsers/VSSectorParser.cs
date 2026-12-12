@@ -3,6 +3,7 @@ using MessagePack;
 using SharpDX;
 using VolumetricSelection2077.Core.Converters.Simple;
 using VolumetricSelection2077.Core.Enums;
+using VolumetricSelection2077.Core.Extensions;
 using VolumetricSelection2077.Core.Models;
 using VolumetricSelection2077.Core.Services;
 using WolvenKit.Common;
@@ -371,6 +372,87 @@ public class VSSectorParser : IVSSectorParser
                         ]
                     };
                     break;
+                case worldCookedCollisionNode cookedCollisionNode:
+                    if (cookedCollisionNode.Buffer.Data is not worldCookedCollisionInfoBuffer
+                        cookedCollisionInfoBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedCollisionNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedCollisionInfoBuffer)} got {cookedCollisionNode.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    if (cookedCollisionNode.CompiledData.Buffer.Data is not worldCookedCollisionNodeBuffer
+                        cookedCollisionNodeBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedCollisionNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedCollisionNodeBuffer)} got {cookedCollisionNode.CompiledData.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+
+                    if (cookedCollisionInfoBuffer.CollisionNodeInfos.Count !=
+                        cookedCollisionNodeBuffer.CollisionNodes.Count)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedCollisionNode)} at index {nodeIndex} contains invalid buffers: collision info and collision inner node counts do not match");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    
+                    parsedNode = new VSCookedNode
+                    {
+                        InnerNodes = new IVSInnterNode[cookedCollisionInfoBuffer.CollisionNodeInfos.Count]
+                    };
+
+                    for (var i = 0; i < cookedCollisionInfoBuffer.CollisionNodeInfos.Count; i++)
+                    {
+                        var info = cookedCollisionInfoBuffer.CollisionNodeInfos[i];
+                        var innerNode = cookedCollisionNodeBuffer.CollisionNodes[i];
+
+                        var vsInnerNode = new VSInnerCollisionNode
+                        {
+                            SectorHash = info.SectorHash,
+                            Actors = new VSCollisionActor[innerNode.Actors.Count]
+                        };
+
+                        for (var cookedActorIndex = 0; cookedActorIndex < innerNode.Actors.Count; cookedActorIndex++)
+                        {
+                            var actor = innerNode.Actors[cookedActorIndex];
+                            var vsActor = new VSCollisionActor
+                            {
+                                Transform = new VSTransform
+                                {
+                                    Position = actor.Transform.Position.ToSDXV3(),
+                                    Rotation = actor.Transform.Orientation.ToSDXQ(),
+                                    Scale = innerNode.Scales[actor.ScaleIndex].ToSDXV3()
+                                },
+                                Shapes = new VSCollisionShape[actor.ShapeCount]
+                            };
+
+                            for (var si = 0; si < actor.ShapeCount; si++)
+                            {
+                                var appliedShapeIndex = si + actor.ShapeStartIndex;
+                                var shape = innerNode.Shapes[(int)(uint)innerNode.ShapeIndices[appliedShapeIndex]];
+
+                                var vsShape = VSCollisionShapeFromCollisionSourceKey(shape.CollisionSourceKey);
+                                
+                                if (innerNode.ShapePositions.TryGetElementAt(shape.ShapePositionIndex,
+                                        out var position))
+                                    vsShape.Transform.Position = position!.ToSDXV3();
+
+                                if (innerNode.ShapeRotations.TryGetElementAt(shape.ShapeRotationIndex,
+                                        out var rotation))
+                                    vsShape.Transform.Rotation = rotation!.ToSDXQ();
+
+                                vsActor.Shapes[si] = vsShape;
+                            }
+
+                            vsInnerNode.Actors[cookedActorIndex] = vsActor;
+                        }
+                    }
+                    break;
                 default:
                     parsedNode = new VSNode();
                     break;
@@ -628,5 +710,30 @@ public class VSSectorParser : IVSSectorParser
             result.AddMessage(string.Join(Environment.NewLine, warnings));
         
         return result;
+    }
+
+    private static VSCollisionShape VSCollisionShapeFromCollisionSourceKey(PhysicsGeometryBaseData data)
+    {
+        switch (data)
+        {
+            case IPhysicsGeometrySizeData sizeData:
+                VSCollisionShape sizeShape = data switch
+                {
+                    PhysicsGeometryBoxData => new VSCollisionBoxShape(),
+                    PhysicsGeometryCapsuleData => new VSCollisionCapsuleShape(),
+                    PhysicsGeometrySphereData => new VSCollisionSphereShape(),
+                    _ => throw new ArgumentOutOfRangeException(nameof(data))
+                };
+                sizeShape.Transform.Scale = sizeData.Size.ToSDXV3();
+                return sizeShape;
+            case IPhysicsGeometryHashData hashData:
+                var meshShape = new VSCollisionMeshShape
+                {
+                    Hash = hashData.Hash
+                };
+                return meshShape;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(data));
+        }
     }
 }
