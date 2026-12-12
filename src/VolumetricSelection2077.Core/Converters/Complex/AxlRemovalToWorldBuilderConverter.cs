@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using SharpDX;
 using VolumetricSelection2077.Core.Converters.Simple;
 using VolumetricSelection2077.Core.Enums;
+using VolumetricSelection2077.Core.Extensions;
 using VolumetricSelection2077.Core.Models;
 using VolumetricSelection2077.Core.Models.WorldBuilder.Editor;
 using VolumetricSelection2077.Core.Models.WorldBuilder.Spawn.Collision;
@@ -117,14 +118,31 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
     private List<Element> ConvertNode(AxlRemovalNodeDeletion remNode, CR2WFile sectorCR2W,
         ref VSSector? worldSector, string sectorPath, WBConverterConfig config)
     {
-        var sector = sectorCR2W.RootChunk as worldStreamingSector;
-        
-        var nodeData = sector.NodeData.Data as CArray<worldNodeData>;
-        
-        var nodeDataEntry = nodeData[remNode.Index];
-        var node = sector.Nodes[nodeDataEntry.NodeIndex].Chunk;
-
         var spawnableElements = new List<Element>();
+
+        var sector = (sectorCR2W.RootChunk as worldStreamingSector)!;
+
+        if (sector.NodeData.Data is not worldNodeDataBuffer nodeData)
+        {
+            Warn($"Sector {sectorPath} has invalid node data, expected {typeof(worldNodeDataBuffer)} got {sector.NodeData.Data?.GetType()}");
+            return spawnableElements;
+        }
+
+        if (!nodeData.IsInRange(remNode.Index))
+        {
+            Warn($"Node index {remNode.Index} is out of range for sector {sectorPath}. Skipping...");
+            return spawnableElements;
+        }
+
+        var nodeDataEntry = nodeData[remNode.Index];
+        var nodeIndex = (int)(uint)nodeDataEntry.NodeIdx;
+        if (!sector.Nodes.TryGetElementAt((int)(uint)nodeDataEntry.NodeIdx, out var nodeHandle))
+        {
+            Warn($"Node definition index {nodeIndex} is out of range for sector {sectorPath}. Skipping...");
+            return spawnableElements;
+        }
+
+        var node = nodeHandle!.Chunk;
         
         switch (node)
         {
@@ -242,10 +260,8 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             EulerRotation = transform.Rotation,
                             Scale = transform.Scale,
                             
-                            PrimaryRange = nodeDataEntry.MaxStreamingDistance,
-                            SecondaryRange = nodeDataEntry.UkFloat1,
-                            Uk10 = nodeDataEntry.Uk10,
-                            Uk11 = nodeDataEntry.Uk11,
+                            PrimaryRange = nodeDataEntry.StreamingDistance,
+                            SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
                             ResourcePath = foliageNode.Mesh.DepotPath,
                             Appearance = foliageNode.MeshAppearance,
@@ -286,10 +302,8 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                                     CastLocalShadows = instancedDestructibleMeshNode.CastLocalShadows,
                                     CastShadows = instancedDestructibleMeshNode.CastShadows,
                     
-                                    PrimaryRange = nodeDataEntry.MaxStreamingDistance,
-                                    SecondaryRange = nodeDataEntry.UkFloat1,
-                                    Uk10 = nodeDataEntry.Uk10,
-                                    Uk11 = nodeDataEntry.Uk11,
+                                    PrimaryRange = nodeDataEntry.StreamingDistance,
+                                    SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
                                     ResourcePath = instancedDestructibleMeshNode.Mesh.DepotPath,
                                     Appearance = instancedDestructibleMeshNode.MeshAppearance,
@@ -309,10 +323,8 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                                     CastLocalShadows = instancedDestructibleMeshNode.CastLocalShadows,
                                     CastShadows = instancedDestructibleMeshNode.CastShadows,
                     
-                                    PrimaryRange = nodeDataEntry.MaxStreamingDistance,
-                                    SecondaryRange = nodeDataEntry.UkFloat1,
-                                    Uk10 = nodeDataEntry.Uk10,
-                                    Uk11 = nodeDataEntry.Uk11,
+                                    PrimaryRange = nodeDataEntry.StreamingDistance,
+                                    SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
                                     ResourcePath = instancedDestructibleMeshNode.Mesh.DepotPath,
                                     Appearance = instancedDestructibleMeshNode.MeshAppearance,
@@ -580,16 +592,224 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             CastLocalShadows = instancedMeshNode.CastLocalShadows,
                             CastShadows = instancedMeshNode.CastShadows,
                     
-                            PrimaryRange = nodeDataEntry.MaxStreamingDistance,
-                            SecondaryRange = nodeDataEntry.UkFloat1,
-                            Uk10 = nodeDataEntry.Uk10,
-                            Uk11 = nodeDataEntry.Uk11,
+                            PrimaryRange = nodeDataEntry.StreamingDistance,
+                            SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
                             ResourcePath = instancedMeshNode.Mesh.DepotPath,
                             Appearance = instancedMeshNode.MeshAppearance,
                         }
                     });
                 }
+                break;
+            case worldCookedMeshNode cookedMeshNode:
+                switch (cookedMeshNode.Buffer.Data)
+                {
+                    case worldCookedStaticMeshNodeBuffer staticMeshBuffer:
+                    {
+                        if (!TryGetCookedInnerIndex(nodeDataEntry, out var innerIndex) ||
+                            innerIndex >= staticMeshBuffer.InnerNodes.Count)
+                        {
+                            Warn($"{cookedMeshNode.GetType().Name} at node {remNode.Index} has an invalid cooked instance index. Skipping...");
+                            break;
+                        }
+
+                        var innerNode = staticMeshBuffer.InnerNodes[innerIndex];
+                        var spawnableCookedMesh = new SpawnableElement
+                        {
+                            Name = GetSpawnableName(cookedMeshNode.DebugName.GetResolvedText(),
+                                innerNode.Mesh.DepotPath.GetString()),
+                            Spawnable = new Mesh()
+                        };
+
+                        PopulateCookedMesh(ref spawnableCookedMesh, innerNode, nodeDataEntry);
+                        spawnableElements.Add(spawnableCookedMesh);
+                        break;
+                    }
+                    case worldCookedGenericProxyMeshNode_Buffer genericProxyMeshBuffer:
+                    {
+                        if (!TryGetCookedInnerIndex(nodeDataEntry, out var innerIndex) ||
+                            innerIndex >= genericProxyMeshBuffer.InnerNodes.Count)
+                        {
+                            Warn($"{cookedMeshNode.GetType().Name} at node {remNode.Index} has an invalid cooked instance index. Skipping...");
+                            break;
+                        }
+
+                        var innerNode = genericProxyMeshBuffer.InnerNodes[innerIndex];
+                        var spawnableCookedProxyMesh = new SpawnableElement
+                        {
+                            Name = GetSpawnableName(cookedMeshNode.DebugName.GetResolvedText(),
+                                innerNode.Mesh.DepotPath.GetString()),
+                            Spawnable = new ProxyMesh
+                            {
+                                NearAutoHideDistance = innerNode.NearAutoHideDistance
+                            }
+                        };
+
+                        PopulateCookedMesh(ref spawnableCookedProxyMesh, innerNode, nodeDataEntry);
+                        spawnableElements.Add(spawnableCookedProxyMesh);
+                        break;
+                    }
+                    default:
+                        Warn($"{cookedMeshNode.GetType().Name} has an unsupported buffer type ({cookedMeshNode.Buffer.Data?.GetType().Name ?? "null"}). Skipping...");
+                        break;
+                }
+                break;
+            case worldCookedBendedMeshNode cookedBendedMeshNode:
+                if (cookedBendedMeshNode.Buffer.Data is not worldCookedBendedMeshNodeBuffer bendedMeshBuffer)
+                {
+                    Warn($"{cookedBendedMeshNode.GetType().Name} has an unsupported buffer type ({cookedBendedMeshNode.Buffer.Data?.GetType().Name ?? "null"}). Skipping...");
+                    break;
+                }
+
+                if (!TryGetCookedInnerIndex(nodeDataEntry, out var bendedInnerIndex) ||
+                    bendedInnerIndex >= bendedMeshBuffer.InnerNodes.Count)
+                {
+                    Warn($"{cookedBendedMeshNode.GetType().Name} at node {remNode.Index} has an invalid cooked instance index. Skipping...");
+                    break;
+                }
+
+                var bendedInnerNode = bendedMeshBuffer.InnerNodes[bendedInnerIndex];
+                var spawnableCookedBendedMesh = new SpawnableElement
+                {
+                    Name = GetSpawnableName(cookedBendedMeshNode.DebugName.GetResolvedText(),
+                        bendedInnerNode.Mesh.DepotPath.GetString()),
+                    Spawnable = new Mesh()
+                };
+
+                PopulateCookedBendedMesh(ref spawnableCookedBendedMesh, bendedInnerNode, nodeDataEntry);
+                spawnableElements.Add(spawnableCookedBendedMesh);
+                break;
+            case worldCookedStaticDecalNode cookedStaticDecalNode:
+                if (cookedStaticDecalNode.Buffer.Data is not worldCookedStaticDecalNodeBuffer staticDecalNodeBuffer)
+                {
+                    Warn($"{cookedStaticDecalNode.GetType().Name} has an unsupported buffer type ({cookedStaticDecalNode.Buffer.Data?.GetType().Name ?? "null"}). Skipping...");
+                    break;
+                }
+
+                if (!TryGetCookedInnerIndex(nodeDataEntry, out var decalInnerIndex) ||
+                    decalInnerIndex >= staticDecalNodeBuffer.InnerNodes.Count)
+                {
+                    Warn($"{cookedStaticDecalNode.GetType().Name} at node {remNode.Index} has an invalid cooked instance index. Skipping...");
+                    break;
+                }
+
+                var decalInnerNode = staticDecalNodeBuffer.InnerNodes[decalInnerIndex];
+                var decalFlags = (WEnums.CookedStaticDecalNodeEntryData_EMiscFlags)decalInnerNode.Flags;
+                var spawnableCookedDecal = new SpawnableElement
+                {
+                    Name = GetSpawnableName(cookedStaticDecalNode.DebugName.GetResolvedText(),
+                        decalInnerNode.Material.DepotPath.GetString()),
+                    Spawnable = new Decal
+                    {
+                        ResourcePath = decalInnerNode.Material.DepotPath,
+                        Alpha = decalInnerNode.Alpha,
+                        AutoHideDistance = decalInnerNode.AutoHideDistance,
+                        HorizontalFlip = decalFlags.HasFlag(WEnums.CookedStaticDecalNodeEntryData_EMiscFlags.HorizontalFlip),
+                        VerticalFlip = decalFlags.HasFlag(WEnums.CookedStaticDecalNodeEntryData_EMiscFlags.VerticalFlip),
+                        Scale = nodeDataEntry.Scale
+                    }
+                };
+
+                PopulateSpawnable(ref spawnableCookedDecal, nodeDataEntry);
+                spawnableElements.Add(spawnableCookedDecal);
+                break;
+            case worldInstancedMeshNode cookedInstancedMeshNode:
+                if (cookedInstancedMeshNode.Buffer.Data is not worldInstancedMeshNodeBuffer instancedMeshNodeBuffer)
+                {
+                    Warn($"{cookedInstancedMeshNode.GetType().Name} has an unsupported buffer type ({cookedInstancedMeshNode.Buffer.Data?.GetType().Name ?? "null"}). Skipping...");
+                    break;
+                }
+
+                if (cookedInstancedMeshNode.CookedWorldTransformsBuffer.Buffer.Data is not WorldTransformsBuffer worldTransformsBuffer)
+                {
+                    Warn($"{cookedInstancedMeshNode.GetType().Name} has an unsupported world transforms buffer. Skipping...");
+                    break;
+                }
+
+                if (!TryGetCookedInnerIndex(nodeDataEntry, out var instancedInnerIndex) ||
+                    instancedInnerIndex >= instancedMeshNodeBuffer.InnerNodes.Count ||
+                    instancedInnerIndex >= instancedMeshNodeBuffer.TransformRanges.Count)
+                {
+                    Warn($"{cookedInstancedMeshNode.GetType().Name} at node {remNode.Index} has an invalid cooked instance index. Skipping...");
+                    break;
+                }
+
+                var instancedInnerNode = instancedMeshNodeBuffer.InnerNodes[instancedInnerIndex];
+                var transformRange = instancedMeshNodeBuffer.TransformRanges[instancedInnerIndex];
+                var transformStartIndex = (int)(ushort)transformRange.TransformIndex;
+                var transformCount = (int)(ushort)transformRange.TransformCount;
+                for (var i = 0; i < transformCount; i++)
+                {
+                    if (remNode.ActorDeletions.Count != 0 && !remNode.ActorDeletions.Contains(i))
+                        continue;
+
+                    var transformIndex = transformStartIndex + i;
+                    if (transformIndex < 0 || transformIndex >= worldTransformsBuffer.Transforms.Count)
+                    {
+                        Warn($"{cookedInstancedMeshNode.GetType().Name} at node {remNode.Index} has an invalid transform index {transformIndex}. Skipping...");
+                        break;
+                    }
+
+                    var renderProxyTransform = worldTransformsBuffer.Transforms[transformIndex];
+                    spawnableElements.Add(new SpawnableElement
+                    {
+                        Name = GetSpawnableName(cookedInstancedMeshNode.DebugName.GetResolvedText(),
+                            instancedInnerNode.Mesh.DepotPath.GetString()),
+                        Spawnable = new Mesh
+                        {
+                            Position = new Vector4(renderProxyTransform.Transform.Position.ToSDXV3(), 1),
+                            EulerRotation = renderProxyTransform.Transform.Orientation,
+                            Scale = renderProxyTransform.Scale,
+
+                            CastLocalShadows = instancedInnerNode.CastLocalShadows,
+                            CastShadows = instancedInnerNode.CastShadows,
+
+                            PrimaryRange = nodeDataEntry.StreamingDistance,
+                            SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
+
+                            ResourcePath = instancedInnerNode.Mesh.DepotPath,
+                            Appearance = instancedInnerNode.MeshAppearance,
+                        }
+                    });
+                }
+                break;
+            case worldCookedCollisionNode cookedCollisionNode:
+                if (cookedCollisionNode.Buffer.Data is not worldCookedCollisionInfoBuffer cookedCollisionInfoBuffer)
+                {
+                    Warn($"{cookedCollisionNode.GetType().Name} has an unsupported collision info buffer. Skipping...");
+                    break;
+                }
+
+                if (cookedCollisionNode.CompiledData.Buffer.Data is not worldCookedCollisionNodeBuffer cookedCollisionNodeBuffer)
+                {
+                    Warn($"{cookedCollisionNode.GetType().Name} has an unsupported compiled collision buffer. Skipping...");
+                    break;
+                }
+
+                if (cookedCollisionInfoBuffer.CollisionNodeInfos.Count != cookedCollisionNodeBuffer.CollisionNodes.Count)
+                {
+                    Warn($"{cookedCollisionNode.GetType().Name} has mismatched collision info and collision node counts. Skipping...");
+                    break;
+                }
+
+                if (!TryGetCookedInnerIndex(nodeDataEntry, out var collisionInnerIndex) ||
+                    collisionInnerIndex >= cookedCollisionInfoBuffer.CollisionNodeInfos.Count)
+                {
+                    Warn($"{cookedCollisionNode.GetType().Name} at node {remNode.Index} has an invalid cooked instance index. Skipping...");
+                    break;
+                }
+
+                AddCookedCollisionSpawnables(
+                    spawnableElements,
+                    remNode,
+                    cookedCollisionNode,
+                    cookedCollisionInfoBuffer.CollisionNodeInfos[collisionInnerIndex],
+                    cookedCollisionNodeBuffer.CollisionNodes[collisionInnerIndex],
+                    collisionInnerIndex,
+                    nodeDataEntry);
+                break;
+            case worldCookedAcousticSectorNode cookedAcousticSectorNode:
+                Warn($"{cookedAcousticSectorNode.GetType().Name} is not supported by World Builder. Skipping...");
                 break;
             case worldPrefabProxyMeshNode prefabProxyMeshNode:
                 var spawnablePrefabProxyMeshNode = new SpawnableElement
@@ -711,30 +931,34 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
         return spawnableElements;
     }
 
-    private int GetMaterialIndex(CollisionShape shape)
+    private int GetMaterialIndex(CollisionShape shape) => GetMaterialIndex(
+        shape.Materials.Count != 0 ? shape.Materials[0].GetResolvedText() : null,
+        shape.Materials.Count != 0 ? shape.Materials[0].GetRedHash().ToString() : null,
+        shape.GetType().ToString());
+
+    private int GetPresetIndex(CollisionShape shape) => GetPresetIndex(
+        shape.Preset.GetResolvedText(),
+        shape.Preset.GetRedHash().ToString(),
+        shape.GetType().ToString());
+
+    private int GetMaterialIndex(string? material, string? hash, string shapeType)
     {
-        var matIndex = -1;
-        if (shape.Materials.Count != 0)
-            matIndex = Array.IndexOf(CollisionGenerics.Materials, shape.Materials[0].GetResolvedText());
+        var matIndex = material != null ? Array.IndexOf(CollisionGenerics.Materials, material) : -1;
 
         if (matIndex != -1) return matIndex;
-        matIndex = 1;
-        var material = shape.Materials.Count != 0 ? shape.Materials[0].GetResolvedText() : "";
-        var hash = shape.Materials.Count != 0 ? shape.Materials[0].GetRedHash().ToString() : "";
-        Warn($"Failed to resolve material {material} (Hash: {hash}) for collision shape {shape.GetType()}. Using default.");
+        Warn($"Failed to resolve material {material} (Hash: {hash}) for collision shape {shapeType}. Using default.");
 
-        return matIndex;
+        return 1;
     }
 
-    private int GetPresetIndex(CollisionShape shape)
+    private int GetPresetIndex(string? preset, string? hash, string shapeType)
     {
-        var presIndex = Array.IndexOf(CollisionGenerics.Presets, shape.Preset.GetResolvedText());
+        var presIndex = preset != null ? Array.IndexOf(CollisionGenerics.Presets, preset) : -1;
 
         if (presIndex != -1) return presIndex;
-        presIndex = 33;
-        Warn($"Failed to resolve preset {shape.Preset.GetResolvedText()} (Hash: {shape.Preset.GetRedHash()}) for collision shape {shape.GetType()}. Using default.");
+        Warn($"Failed to resolve preset {preset} (Hash: {hash}) for collision shape {shapeType}. Using default.");
 
-        return presIndex;
+        return 33;
     }
 
     private VSSector? GetSector(string sectorPath)
@@ -759,6 +983,55 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
         WEnums.physicsShapeType.TriangleMesh => "BV4TriangleMesh",
         _ => shapeType.ToEnumString()
     };
+
+    private static WEnums.physicsShapeType GetShapeType(PhysicsGeometryBaseData shapeData) => shapeData switch
+    {
+        PhysicsGeometryBoxData => WEnums.physicsShapeType.Box,
+        PhysicsGeometrySphereData => WEnums.physicsShapeType.Sphere,
+        PhysicsGeometryCapsuleData => WEnums.physicsShapeType.Capsule,
+        PhysicsGeometryConvexMeshData => WEnums.physicsShapeType.ConvexMesh,
+        PhysicsGeometryTriangleMeshData => WEnums.physicsShapeType.TriangleMesh,
+        _ => WEnums.physicsShapeType.Invalid
+    };
+
+    private static string GetShapeTypeID(PhysicsGeometryBaseData shapeData)
+    {
+        var shapeType = GetShapeType(shapeData);
+        return shapeType == WEnums.physicsShapeType.TriangleMesh ? "BV4TriangleMesh" : shapeType.ToString();
+    }
+
+    private static void ApplyCollisionShapeType(Collision col, WEnums.physicsShapeType shapeType)
+    {
+        switch (shapeType)
+        {
+            case WEnums.physicsShapeType.Box:
+                col.Shape = 0;
+                break;
+            case WEnums.physicsShapeType.Capsule:
+                col.Shape = 1;
+                col.Scale.z = col.Scale.y;
+                col.Scale.y = col.Scale.x;
+                break;
+            case WEnums.physicsShapeType.Sphere:
+                col.Shape = 2;
+                col.Scale.y = col.Scale.x;
+                col.Scale.z = col.Scale.x;
+                break;
+        }
+    }
+
+    private static bool TryGetCookedInnerIndex(ICompiledNodeInstanceSetupInfo nodeDataEntry, out int innerIndex)
+    {
+        if (nodeDataEntry is worldCompiledNodeInstanceSetupInfo { InstanceIndex: var instanceIndex } &&
+            (uint)instanceIndex != uint.MaxValue)
+        {
+            innerIndex = (int)(uint)instanceIndex;
+            return true;
+        }
+
+        innerIndex = -1;
+        return false;
+    }
     
     private static Dictionary<string, JObject> GetInstanceDataChanges(worldEntityNode entityNode)
     {
@@ -798,7 +1071,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
         return outSerialized.Properties().Any() ? outSerialized : null;
     }
     
-    private static void PopulateBaseMesh(ref SpawnableElement se, worldMeshNode meshNode, worldNodeData nodeDataEntry)
+    private static void PopulateBaseMesh(ref SpawnableElement se, worldMeshNode meshNode, ICompiledNodeInstanceSetupInfo nodeDataEntry)
     {
         var mesh = (Mesh)se.Spawnable;
         mesh.Scale = nodeDataEntry.Scale;
@@ -815,82 +1088,295 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
         
         PopulateSpawnable(ref se,nodeDataEntry);
     }
-    
-    private static void PopulateSpawnable(ref SpawnableElement se, worldNodeData nodeDataEntry)
-    {
-        se.Spawnable.Position = nodeDataEntry.Position;
-        se.Spawnable.EulerRotation = nodeDataEntry.Orientation;
 
-        se.Spawnable.PrimaryRange = nodeDataEntry.MaxStreamingDistance;
-        se.Spawnable.SecondaryRange = nodeDataEntry.UkFloat1;
-        se.Spawnable.Uk10 = nodeDataEntry.Uk10;
-        se.Spawnable.Uk11 = nodeDataEntry.Uk11;
+    private static void PopulateCookedMesh(ref SpawnableElement se, worldCookedMeshInnerNode innerNode,
+        ICompiledNodeInstanceSetupInfo nodeDataEntry)
+    {
+        var mesh = (Mesh)se.Spawnable;
+        mesh.Scale = nodeDataEntry.Scale;
+
+        mesh.CastLocalShadows = innerNode.CastLocalShadows;
+        mesh.CastRayTracedLocalShadows = innerNode.CastRayTracedLocalShadows;
+        mesh.CastRayTracedGlobalShadows = innerNode.CastRayTracedGlobalShadows;
+        mesh.CastShadows = innerNode.CastShadows;
+
+        mesh.WindImpulseEnabled = innerNode.WindImpulseEnabled;
+
+        se.Spawnable.ResourcePath = innerNode.Mesh.DepotPath;
+        se.Spawnable.Appearance = innerNode.MeshAppearance;
+
+        PopulateSpawnable(ref se, nodeDataEntry);
+    }
+
+    private static void PopulateCookedBendedMesh(ref SpawnableElement se, worldCookedBendedMeshInnerNode innerNode,
+        ICompiledNodeInstanceSetupInfo nodeDataEntry)
+    {
+        var mesh = (Mesh)se.Spawnable;
+        mesh.Scale = nodeDataEntry.Scale;
+
+        mesh.CastLocalShadows = innerNode.CastLocalShadows;
+        mesh.CastShadows = innerNode.CastShadows;
+
+        se.Spawnable.ResourcePath = innerNode.Mesh.DepotPath;
+        se.Spawnable.Appearance = innerNode.MeshAppearance;
+
+        PopulateSpawnable(ref se, nodeDataEntry);
     }
     
-    private static void PopulateSpawnable(ref SpawnableElement se, worldNodeData nde, CollisionActor ca, CollisionShapeSimple cs)
+    private static void PopulateSpawnable(ref SpawnableElement se, ICompiledNodeInstanceSetupInfo nodeDataEntry)
+    {
+        se.Spawnable.Position = nodeDataEntry.Transform.Position;
+        se.Spawnable.EulerRotation = nodeDataEntry.Transform.Orientation;
+
+        se.Spawnable.PrimaryRange = nodeDataEntry.StreamingDistance;
+        se.Spawnable.SecondaryRange = nodeDataEntry.SecondaryRefPointDistance;
+    }
+    
+    private static void PopulateSpawnable(ref SpawnableElement se, ICompiledNodeInstanceSetupInfo nde, CollisionActor ca, CollisionShapeSimple cs)
     {
         PopulateSpawnable(ref se, nde);
         
         if (se.Spawnable is not Collision col)
             return;
-        
-        var shapeTransformMatrix = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) *
-                                   Matrix.RotationQuaternion(cs.Rotation.ToSDXQ()) *
-                                   Matrix.Translation(cs.Position.ToSDXV3());
 
-        var actorTransformMatrixWScale = Matrix.Scaling(ca.Scale.ToSDXV3()) *
-                                         Matrix.RotationQuaternion(ca.Orientation.ToSDXQ()) *
-                                         Matrix.Translation(FixedPointVector3Converter.PosBitsToVec3(ca.Position));
-
-        var transformMatrixCombined = shapeTransformMatrix * actorTransformMatrixWScale;
-        
-        var result1 = new SharpDX.Vector3(cs.Size.X * 2f, 0.0f, 0.0f);
-        var result2 = new SharpDX.Vector3(0.0f, cs.Size.Y * 2f, 0.0f);
-        var result3 = new SharpDX.Vector3(0.0f, 0.0f, cs.Size.Z * 2f);
-        SharpDX.Vector3.TransformNormal(ref result1, ref transformMatrixCombined, out result1);
-        SharpDX.Vector3.TransformNormal(ref result2, ref transformMatrixCombined, out result2);
-        SharpDX.Vector3.TransformNormal(ref result3, ref transformMatrixCombined, out result3);
-        var scaledHalfExtends = new SharpDX.Vector3(result1.Length(), result2.Length(), result3.Length()) / 2;
-        
-        // rotation breaks when matrix is calculated with scaling
-        var actorTransformMatrixNoScale = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) * 
-                                          Matrix.RotationQuaternion(ca.Orientation.ToSDXQ()) *
-                                          Matrix.Translation(FixedPointVector3Converter.PosBitsToVec3(ca.Position));
-
-        var transformMatrixNoScale = shapeTransformMatrix * actorTransformMatrixNoScale;
-        
-        col.Position = transformMatrixCombined.TranslationVector;
-        col.EulerRotation = SharpDX.Quaternion.RotationMatrix(transformMatrixNoScale);
-        col.Scale = scaledHalfExtends;
+        ApplyCollisionTransform(
+            col,
+            cs.Position.ToSDXV3(),
+            cs.Rotation.ToSDXQ(),
+            FixedPointVector3Converter.PosBitsToVec3(ca.Position),
+            ca.Orientation.ToSDXQ(),
+            ca.Scale.ToSDXV3(),
+            cs.Size.ToSDXV3());
     }
     
-    private static void PopulateSpawnable(ref SpawnableElement se, worldNodeData nde, CollisionActor ca, CollisionShapeMesh cs)
+    private static void PopulateSpawnable(ref SpawnableElement se, ICompiledNodeInstanceSetupInfo nde, CollisionActor ca, CollisionShapeMesh cs)
     {
         PopulateSpawnable(ref se, nde);
         
         if (se.Spawnable is not MeshCollision col)
             return;
-        
-        var shapeTransformMatrix = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) *
-                                   Matrix.RotationQuaternion(cs.Rotation.ToSDXQ()) *
-                                   Matrix.Translation(cs.Position.ToSDXV3());
 
-        var actorTransformMatrixWScale = Matrix.Scaling(ca.Scale.ToSDXV3()) *
-                                         Matrix.RotationQuaternion(ca.Orientation.ToSDXQ()) *
-                                         Matrix.Translation(FixedPointVector3Converter.PosBitsToVec3(ca.Position));
+        ApplyMeshCollisionTransform(
+            col,
+            cs.Position.ToSDXV3(),
+            cs.Rotation.ToSDXQ(),
+            FixedPointVector3Converter.PosBitsToVec3(ca.Position),
+            ca.Orientation.ToSDXQ(),
+            ca.Scale.ToSDXV3());
+    }
+
+    private static void ApplyCollisionTransform(Collision col,
+        SharpDX.Vector3 shapePosition, SharpDX.Quaternion shapeRotation,
+        SharpDX.Vector3 actorPosition, SharpDX.Quaternion actorRotation, SharpDX.Vector3 actorScale,
+        SharpDX.Vector3 shapeSize)
+    {
+        var shapeTransformMatrix = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) *
+                                   Matrix.RotationQuaternion(shapeRotation) *
+                                   Matrix.Translation(shapePosition);
+
+        var actorTransformMatrixWScale = Matrix.Scaling(actorScale) *
+                                         Matrix.RotationQuaternion(actorRotation) *
+                                         Matrix.Translation(actorPosition);
 
         var transformMatrixCombined = shapeTransformMatrix * actorTransformMatrixWScale;
-        
+
+        var result1 = new SharpDX.Vector3(shapeSize.X * 2f, 0.0f, 0.0f);
+        var result2 = new SharpDX.Vector3(0.0f, shapeSize.Y * 2f, 0.0f);
+        var result3 = new SharpDX.Vector3(0.0f, 0.0f, shapeSize.Z * 2f);
+        SharpDX.Vector3.TransformNormal(ref result1, ref transformMatrixCombined, out result1);
+        SharpDX.Vector3.TransformNormal(ref result2, ref transformMatrixCombined, out result2);
+        SharpDX.Vector3.TransformNormal(ref result3, ref transformMatrixCombined, out result3);
+        var scaledHalfExtends = new SharpDX.Vector3(result1.Length(), result2.Length(), result3.Length()) / 2;
+
         // rotation breaks when matrix is calculated with scaling
-        var actorTransformMatrixNoScale = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) * 
-                                          Matrix.RotationQuaternion(ca.Orientation.ToSDXQ()) *
-                                          Matrix.Translation(FixedPointVector3Converter.PosBitsToVec3(ca.Position));
+        var actorTransformMatrixNoScale = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) *
+                                          Matrix.RotationQuaternion(actorRotation) *
+                                          Matrix.Translation(actorPosition);
 
         var transformMatrixNoScale = shapeTransformMatrix * actorTransformMatrixNoScale;
-        
+
         col.Position = transformMatrixCombined.TranslationVector;
         col.EulerRotation = SharpDX.Quaternion.RotationMatrix(transformMatrixNoScale);
-        col.Scale = ca.Scale;
+        col.Scale = scaledHalfExtends;
+    }
+
+    private static void ApplyMeshCollisionTransform(MeshCollision col,
+        SharpDX.Vector3 shapePosition, SharpDX.Quaternion shapeRotation,
+        SharpDX.Vector3 actorPosition, SharpDX.Quaternion actorRotation, SharpDX.Vector3 actorScale)
+    {
+        var shapeTransformMatrix = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) *
+                                   Matrix.RotationQuaternion(shapeRotation) *
+                                   Matrix.Translation(shapePosition);
+
+        var actorTransformMatrixWScale = Matrix.Scaling(actorScale) *
+                                         Matrix.RotationQuaternion(actorRotation) *
+                                         Matrix.Translation(actorPosition);
+
+        var transformMatrixCombined = shapeTransformMatrix * actorTransformMatrixWScale;
+
+        // rotation breaks when matrix is calculated with scaling
+        var actorTransformMatrixNoScale = Matrix.Scaling(new SharpDX.Vector3(1, 1, 1)) *
+                                          Matrix.RotationQuaternion(actorRotation) *
+                                          Matrix.Translation(actorPosition);
+
+        var transformMatrixNoScale = shapeTransformMatrix * actorTransformMatrixNoScale;
+
+        col.Position = transformMatrixCombined.TranslationVector;
+        col.EulerRotation = SharpDX.Quaternion.RotationMatrix(transformMatrixNoScale);
+        col.Scale = actorScale;
+    }
+
+    private void AddCookedCollisionSpawnables(List<Element> spawnableElements, AxlRemovalNodeDeletion remNode,
+        worldCookedCollisionNode collisionNode, worldCookedCollisionNodeInfo collisionInfo,
+        worldCookedCollisionInnerNode innerNode, int innerIndex, ICompiledNodeInstanceSetupInfo nodeDataEntry)
+    {
+        for (var actorIndex = 0; actorIndex < innerNode.Actors.Count; actorIndex++)
+        {
+            if (remNode.ActorDeletions.Count != 0 && !remNode.ActorDeletions.Contains(actorIndex))
+                continue;
+
+            var actor = innerNode.Actors[actorIndex];
+            var actorPosition = actor.Transform.Position.ToSDXV3();
+            var actorRotation = actor.Transform.Orientation.ToSDXQ();
+            var actorScale = GetCookedActorScale(innerNode, actor);
+
+            for (var shapeOffset = 0; shapeOffset < actor.ShapeCount; shapeOffset++)
+            {
+                var appliedShapeIndex = (int)(ushort)actor.ShapeStartIndex + shapeOffset;
+                if (!innerNode.ShapeIndices.IsInRange(appliedShapeIndex))
+                {
+                    Warn($"{collisionNode.GetType().Name} has an invalid shape index {appliedShapeIndex}. Skipping shape...");
+                    continue;
+                }
+
+                var shapeListIndex = (int)(uint)innerNode.ShapeIndices[appliedShapeIndex];
+                if (!innerNode.Shapes.IsInRange(shapeListIndex))
+                {
+                    Warn($"{collisionNode.GetType().Name} has an invalid shape reference {shapeListIndex}. Skipping shape...");
+                    continue;
+                }
+
+                var shape = innerNode.Shapes[shapeListIndex];
+                var shapePosition = GetCookedShapePosition(innerNode, shape);
+                var shapeRotation = GetCookedShapeRotation(innerNode, shape);
+                var shapeTypeID = GetShapeTypeID(shape.CollisionSourceKey);
+                var material = GetCookedMaterialIndex(innerNode, shape);
+                var preset = GetCookedPresetIndex(innerNode, shape);
+
+                switch (shape.CollisionSourceKey)
+                {
+                    case IPhysicsGeometryHashData hashData:
+                        var meshCollision = new MeshCollision
+                        {
+                            SectorHash = collisionInfo.SectorHash.ToString(),
+                            ShapeHash = hashData.Hash.ToString(),
+                            MeshType = shapeTypeID,
+                            Material = material,
+                            Preset = preset
+                        };
+
+                        ApplyMeshCollisionTransform(meshCollision, shapePosition, shapeRotation, actorPosition,
+                            actorRotation, actorScale);
+
+                        spawnableElements.Add(new SpawnableElement
+                        {
+                            Name = $"{collisionNode.DebugName} {innerIndex} {actorIndex} {shapeOffset} {shapeTypeID}",
+                            Spawnable = meshCollision
+                        });
+                        break;
+                    case IPhysicsGeometrySizeData sizeData:
+                        var collision = new Collision
+                        {
+                            Material = material,
+                            Preset = preset
+                        };
+
+                        ApplyCollisionTransform(collision, shapePosition, shapeRotation, actorPosition, actorRotation,
+                            actorScale, sizeData.Size.ToSDXV3());
+                        ApplyCollisionShapeType(collision, GetShapeType(shape.CollisionSourceKey));
+
+                        spawnableElements.Add(new SpawnableElement
+                        {
+                            Name = $"{collisionNode.DebugName} {innerIndex} {actorIndex} {shapeOffset} {shapeTypeID}",
+                            Spawnable = collision
+                        });
+                        break;
+                    default:
+                        Warn($"Collision shape {shape.CollisionSourceKey.GetType()} is not supported. Skipping...");
+                        break;
+                }
+            }
+        }
+    }
+
+    private static SharpDX.Vector3 GetCookedActorScale(worldCookedCollisionInnerNode innerNode,
+        worldCookedCollisionActor actor)
+    {
+        var scaleIndex = (int)(short)actor.ScaleIndex;
+        if (scaleIndex >= 0 && scaleIndex < innerNode.Scales.Count)
+            return innerNode.Scales[scaleIndex].ToSDXV3();
+
+        return new SharpDX.Vector3(1, 1, 1);
+    }
+
+    private static SharpDX.Vector3 GetCookedShapePosition(worldCookedCollisionInnerNode innerNode,
+        worldCookedCollisionShape shape)
+    {
+        var positionIndex = (int)(short)shape.ShapePositionIndex;
+        if (positionIndex >= 0 && positionIndex < innerNode.ShapePositions.Count)
+            return innerNode.ShapePositions[positionIndex].ToSDXV3();
+
+        return SharpDX.Vector3.Zero;
+    }
+
+    private static SharpDX.Quaternion GetCookedShapeRotation(worldCookedCollisionInnerNode innerNode,
+        worldCookedCollisionShape shape)
+    {
+        var rotationIndex = (int)(short)shape.ShapeRotationIndex;
+        if (rotationIndex >= 0 && rotationIndex < innerNode.ShapeRotations.Count)
+            return innerNode.ShapeRotations[rotationIndex].ToSDXQ();
+
+        return SharpDX.Quaternion.Identity;
+    }
+
+    private int GetCookedMaterialIndex(worldCookedCollisionInnerNode innerNode, worldCookedCollisionShape shape)
+    {
+        string? material = null;
+        string? hash = null;
+
+        var materialIndex = (int)(ushort)shape.Index;
+        if (shape.MaterialCount <= 0 || materialIndex < 0 || materialIndex >= innerNode.MaterialIndices.Count)
+            return GetMaterialIndex(material, hash, shape.CollisionSourceKey.GetType().Name);
+        var resolvedIndex = (int)(byte)innerNode.MaterialIndices[materialIndex];
+        if (!innerNode.Materials.IsInRange(resolvedIndex))
+            return GetMaterialIndex(material, hash, shape.CollisionSourceKey.GetType().Name);
+        var materialName = innerNode.Materials[resolvedIndex];
+        material = materialName.GetResolvedText();
+        hash = materialName.GetRedHash().ToString();
+
+        return GetMaterialIndex(material, hash, shape.CollisionSourceKey.GetType().Name);
+    }
+
+    private int GetCookedPresetIndex(worldCookedCollisionInnerNode innerNode, worldCookedCollisionShape shape)
+    {
+        string? preset = null;
+        string? hash = null;
+
+        var presetIndex = (int)(byte)shape.ShapePresetIndex;
+        if (presetIndex >= 0 && presetIndex < innerNode.Presets.Count)
+        {
+            var presetName = innerNode.Presets[presetIndex];
+            preset = presetName.GetResolvedText();
+            hash = presetName.GetRedHash().ToString();
+        }
+
+        return GetPresetIndex(preset, hash, shape.CollisionSourceKey.GetType().Name);
+    }
+
+    private static string GetSpawnableName(string? debugName, string? resourcePath)
+    {
+        var name = $"{debugName} {resourcePath}".Trim();
+        return string.IsNullOrEmpty(name) ? "Generated by VS2077" : name;
     }
 
     private static string GetSpawnableName(worldNode node)
