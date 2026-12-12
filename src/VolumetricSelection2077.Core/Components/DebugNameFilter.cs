@@ -9,6 +9,6 @@ public class DebugNameFilter : IVSNodeQueryFilter
 
     public bool Required { get; set; } = false;
 
-    public bool Filter(VSNodeData nodeData, VSNode node, int index) => DebugNameRegexPatterns.Count == 0 ||
+    public bool Filter(VSNodeData nodeData, IVSNode node, int index) => DebugNameRegexPatterns.Count == 0 ||
                                                                        DebugNameRegexPatterns.Any(rg => Regex.IsMatch(node.DebugName ?? "", rg));
 }

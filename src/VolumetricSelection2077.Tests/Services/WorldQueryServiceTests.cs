@@ -6,7 +6,6 @@ using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Models;
 using VolumetricSelection2077.Core.Services;
 using Result = VolumetricSelection2077.Core.Models.Result;
-using WEnums = WolvenKit.RED4.Types.Enums;
 
 namespace VolumetricSelection2077.Tests.Services;
 
@@ -320,8 +319,11 @@ public class WorldQueryServiceTests
     [Fact]
     public async Task QuerySector_MeshNodeWithIntersectingMesh_IsDeleted()
     {
-        var node = Node();
-        node.ResourcePath = "base\\mesh.mesh";
+        var node = new VSResourceNode
+        {
+            Type = "worldStaticMeshNode",
+            ResourcePath = "base\\mesh.mesh"
+        };
         var mesh = new VSMesh
         {
             SubMeshes =
@@ -351,8 +353,11 @@ public class WorldQueryServiceTests
     [Fact]
     public async Task QuerySector_MeshNodeWithMissingMesh_ProducesWarning()
     {
-        var node = Node();
-        node.ResourcePath = "base\\missing.mesh";
+        var node = new VSResourceNode
+        {
+            Type = "worldStaticMeshNode",
+            ResourcePath = "base\\missing.mesh"
+        };
         _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
         _gameFileService.Setup(x => x.GetResource<VSMesh>(node.ResourcePath))
@@ -368,23 +373,25 @@ public class WorldQueryServiceTests
     [Fact]
     public async Task QuerySector_CollisionActorWithIntersectingSphere_IsDeleted()
     {
-        var node = Node();
-        node.SectorHash = 1;
-        node.Actors =
-        [
-            new VSCollisionActor
+        var node = new VSCollisionNode
+        {
+            Type = "worldCollisionNode",
+            SectorHash = 1,
+            Actors = new[]
             {
-                Transform = Transform(),
-                Shapes =
-                [
-                    new VSCollisionShape
+                new VSCollisionActor
+                {
+                    Transform = Transform(),
+                    Shapes = new VSCollisionShape[]
                     {
-                        Transform = Transform(scale: new Vector3(1)),
-                        ShapeType = WEnums.physicsShapeType.Sphere
+                        new VSCollisionSphereShape
+                        {
+                            Transform = Transform(scale: new Vector3(1))
+                        }
                     }
-                ]
+                }
             }
-        ];
+        };
         _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
@@ -400,24 +407,26 @@ public class WorldQueryServiceTests
     [Fact]
     public async Task QuerySector_CollisionMeshLoadFailure_ProducesWarning()
     {
-        var node = Node();
-        node.SectorHash = 1;
-        node.Actors =
-        [
-            new VSCollisionActor
+        var node = new VSCollisionNode
+        {
+            Type = "worldCollisionNode",
+            SectorHash = 1,
+            Actors = new[]
             {
-                Transform = Transform(),
-                Shapes =
-                [
-                    new VSCollisionShape
+                new VSCollisionActor
+                {
+                    Transform = Transform(),
+                    Shapes = new VSCollisionShape[]
                     {
-                        Transform = Transform(),
-                        Hash = 2,
-                        ShapeType = WEnums.physicsShapeType.TriangleMesh
+                        new VSCollisionMeshShape
+                        {
+                            Transform = Transform(),
+                            Hash = 2
+                        }
                     }
-                ]
+                }
             }
-        ];
+        };
         _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
         _gameFileService.Setup(x => x.GetPhysXMesh(1, 2))

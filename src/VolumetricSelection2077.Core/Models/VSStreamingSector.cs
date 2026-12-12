@@ -8,7 +8,7 @@ namespace VolumetricSelection2077.Core.Models
     public class VSSector
     {
         [Key(0)]
-        public required VSNode[] Nodes { get; set; }
+        public required IVSNode[] Nodes { get; set; }
     
         [Key(1)]
         public required VSNodeData[] NodeData { get; set; }
@@ -57,11 +57,21 @@ namespace VolumetricSelection2077.Core.Models
         string ResourcePath { get; set; }
     }
     
+    [Union(0, typeof(VSNode))]
+    [Union(1, typeof(VSCollisionNode))]
+    [Union(2, typeof(VSResourceNode))]
+    [Union(3, typeof(VSCookedNode))]
+    public interface IVSNode
+    {
+        string Type { get; set; }
+        string DebugName { get; set; }
+    }
+    
     [Union(0, typeof(VSCollisionNode))]
     [Union(1, typeof(VSResourceNode))]
     [Union(2, typeof(VSCookedNode))]
     [MessagePackObject]
-    public class VSNode
+    public class VSNode : IVSNode
     {
         [Key(0)] 
         public string Type { get; set; } = "worldNode";

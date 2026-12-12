@@ -82,9 +82,19 @@ public class FormatterTests
             [
                 new VSNode
                 {
+                    Type = "worldNode",
+                    DebugName = "base node"
+                },
+                new VSResourceNode
+                {
                     Type = "worldStaticMeshNode",
-                    ResourcePath = "base\\mesh.mesh",
-                    DebugName = "node",
+                    DebugName = "resource node",
+                    ResourcePath = "base\\mesh.mesh"
+                },
+                new VSCollisionNode
+                {
+                    Type = "worldCollisionNode",
+                    DebugName = "collision node",
                     SectorHash = 42,
                     Actors =
                     [
@@ -98,7 +108,34 @@ public class FormatterTests
                             },
                             Shapes =
                             [
-                                new VSCollisionShape
+                                new VSCollisionBoxShape
+                                {
+                                    Transform = new VSTransform
+                                    {
+                                        Position = Vector3.Zero,
+                                        Rotation = Quaternion.Identity,
+                                        Scale = new Vector3(2, 3, 4)
+                                    }
+                                },
+                                new VSCollisionCapsuleShape
+                                {
+                                    Transform = new VSTransform
+                                    {
+                                        Position = new Vector3(1, 0, 0),
+                                        Rotation = Quaternion.Identity,
+                                        Scale = new Vector3(1, 2, 1)
+                                    }
+                                },
+                                new VSCollisionSphereShape
+                                {
+                                    Transform = new VSTransform
+                                    {
+                                        Position = new Vector3(0, 1, 0),
+                                        Rotation = Quaternion.Identity,
+                                        Scale = new Vector3(3)
+                                    }
+                                },
+                                new VSCollisionMeshShape
                                 {
                                     Transform = new VSTransform
                                     {
@@ -106,8 +143,36 @@ public class FormatterTests
                                         Rotation = Quaternion.Identity,
                                         Scale = Vector3.One
                                     },
-                                    Hash = 7,
-                                    ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Box
+                                    Hash = 7
+                                }
+                            ]
+                        }
+                    ]
+                },
+                new VSCookedNode
+                {
+                    Type = "worldCookedNode",
+                    DebugName = "cooked node",
+                    InnerNodes =
+                    [
+                        new VSInnerResourceNode
+                        {
+                            ResourcePath = "base\\inner.mesh"
+                        },
+                        new VSInnerCollisionNode
+                        {
+                            SectorHash = 84,
+                            Actors =
+                            [
+                                new VSCollisionActor
+                                {
+                                    Transform = new VSTransform
+                                    {
+                                        Position = new Vector3(7, 8, 9),
+                                        Rotation = Quaternion.Identity,
+                                        Scale = Vector3.One
+                                    },
+                                    Shapes = []
                                 }
                             ]
                         }
@@ -124,31 +189,70 @@ public class FormatterTests
                         {
                             Position = new Vector3(4, 5, 6),
                             Rotation = Quaternion.Identity,
+                            Scale = new Vector3(2, 3, 4)
+                        },
+                        new VSTransform
+                        {
+                            Position = new Vector3(7, 8, 9),
+                            Rotation = Quaternion.Identity,
                             Scale = Vector3.One
                         }
                     ],
-                    NodeIndex = 0,
-                    AABB = new BoundingBox(new Vector3(-1), new Vector3(1))
+                    NodeIndex = 3,
+                    InnerNodeIndex = 1,
+                    AABB = new BoundingBox(new Vector3(-1, -2, -3), new Vector3(1, 2, 3))
                 }
             ]
         };
 
         var result = MessagePackSerializer.Deserialize<VSSector>(MessagePackSerializer.Serialize(value));
 
-        var node = Assert.Single(result.Nodes);
-        Assert.Equal("worldStaticMeshNode", node.Type);
-        Assert.Equal("base\\mesh.mesh", node.ResourcePath);
-        Assert.Equal("node", node.DebugName);
-        Assert.Equal(42UL, node.SectorHash!.Value);
-        var actor = Assert.Single(node.Actors!);
+        Assert.Equal(4, result.Nodes.Length);
+
+        var baseNode = Assert.IsType<VSNode>(result.Nodes[0]);
+        Assert.Equal("worldNode", baseNode.Type);
+        Assert.Equal("base node", baseNode.DebugName);
+
+        var resourceNode = Assert.IsType<VSResourceNode>(result.Nodes[1]);
+        Assert.Equal("worldStaticMeshNode", resourceNode.Type);
+        Assert.Equal("resource node", resourceNode.DebugName);
+        Assert.Equal("base\\mesh.mesh", resourceNode.ResourcePath);
+
+        var collisionNode = Assert.IsType<VSCollisionNode>(result.Nodes[2]);
+        Assert.Equal("worldCollisionNode", collisionNode.Type);
+        Assert.Equal("collision node", collisionNode.DebugName);
+        Assert.Equal(42UL, collisionNode.SectorHash);
+        var actor = Assert.Single(collisionNode.Actors);
         Assert.Equal(new Vector3(1, 2, 3), actor.Transform.Position);
-        var shape = Assert.Single(actor.Shapes);
-        Assert.Equal(7UL, shape.Hash!.Value);
+        Assert.Equal(4, actor.Shapes.Length);
+        var box = Assert.IsType<VSCollisionBoxShape>(actor.Shapes[0]);
+        Assert.Equal(new Vector3(2, 3, 4), box.Transform.Scale);
+        var capsule = Assert.IsType<VSCollisionCapsuleShape>(actor.Shapes[1]);
+        Assert.Equal(new Vector3(1, 2, 1), capsule.Transform.Scale);
+        var sphere = Assert.IsType<VSCollisionSphereShape>(actor.Shapes[2]);
+        Assert.Equal(new Vector3(3), sphere.Transform.Scale);
+        var mesh = Assert.IsType<VSCollisionMeshShape>(actor.Shapes[3]);
+        Assert.Equal(7UL, mesh.Hash);
+
+        var cookedNode = Assert.IsType<VSCookedNode>(result.Nodes[3]);
+        Assert.Equal("worldCookedNode", cookedNode.Type);
+        Assert.Equal("cooked node", cookedNode.DebugName);
+        Assert.Equal(2, cookedNode.InnerNodes.Length);
+        var innerResourceNode = Assert.IsType<VSInnerResourceNode>(cookedNode.InnerNodes[0]);
+        Assert.Equal("base\\inner.mesh", innerResourceNode.ResourcePath);
+        var innerCollisionNode = Assert.IsType<VSInnerCollisionNode>(cookedNode.InnerNodes[1]);
+        Assert.Equal(84UL, innerCollisionNode.SectorHash);
+        Assert.Equal(new Vector3(7, 8, 9), Assert.Single(innerCollisionNode.Actors).Transform.Position);
 
         var nodeData = Assert.Single(result.NodeData);
-        Assert.Equal(0, nodeData.NodeIndex);
+        Assert.Equal(3, nodeData.NodeIndex);
+        Assert.Equal(1, nodeData.InnerNodeIndex);
+        Assert.Equal(2, nodeData.Transforms.Length);
         Assert.Equal(new Vector3(4, 5, 6), nodeData.Transforms[0].Position);
+        Assert.Equal(new Vector3(2, 3, 4), nodeData.Transforms[0].Scale);
+        Assert.Equal(new Vector3(7, 8, 9), nodeData.Transforms[1].Position);
         Assert.NotNull(nodeData.AABB);
-        Assert.Equal(value.NodeData[0].AABB!.Value.Minimum, nodeData.AABB!.Value.Minimum);
+        Assert.Equal(new Vector3(-1, -2, -3), nodeData.AABB!.Value.Minimum);
+        Assert.Equal(new Vector3(1, 2, 3), nodeData.AABB.Value.Maximum);
     }
 }

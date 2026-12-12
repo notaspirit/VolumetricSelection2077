@@ -38,10 +38,9 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionBoxInsideSelectionBox_TrueWhenOverlapping()
     {
-        var shape = new VSCollisionShape
+        var shape = new VSCollisionBoxShape
         {
-            Transform = Transform(),
-            ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Box
+            Transform = Transform()
         };
 
         Assert.True(CollisionCheckService.IsCollisionBoxInsideSelectionBox(
@@ -51,10 +50,9 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionBoxInsideSelectionBox_FalseWhenDisjoint()
     {
-        var shape = new VSCollisionShape
+        var shape = new VSCollisionBoxShape
         {
-            Transform = Transform(),
-            ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Box
+            Transform = Transform()
         };
 
         Assert.False(CollisionCheckService.IsCollisionBoxInsideSelectionBox(
@@ -64,10 +62,9 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionCapsuleInsideSelectionBox_TrueWhenOverlapping()
     {
-        var shape = new VSCollisionShape
+        var shape = new VSCollisionCapsuleShape
         {
-            Transform = Transform(scale: new Vector3(1, 2, 1)),
-            ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Capsule
+            Transform = Transform(scale: new Vector3(1, 2, 1))
         };
 
         Assert.True(CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(
@@ -77,10 +74,9 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionCapsuleInsideSelectionBox_FalseWhenDisjoint()
     {
-        var shape = new VSCollisionShape
+        var shape = new VSCollisionCapsuleShape
         {
-            Transform = Transform(scale: new Vector3(1, 2, 1)),
-            ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Capsule
+            Transform = Transform(scale: new Vector3(1, 2, 1))
         };
 
         Assert.False(CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(
@@ -90,10 +86,9 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionSphereInsideSelectionBox_TrueWhenOverlapping()
     {
-        var shape = new VSCollisionShape
+        var shape = new VSCollisionSphereShape
         {
-            Transform = Transform(scale: new Vector3(1)),
-            ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Sphere
+            Transform = Transform(scale: new Vector3(1))
         };
 
         Assert.True(CollisionCheckService.IsCollisionSphereInsideSelectionBox(
@@ -103,10 +98,9 @@ public class CollisionCheckServiceTests
     [Fact]
     public void IsCollisionSphereInsideSelectionBox_FalseWhenDisjoint()
     {
-        var shape = new VSCollisionShape
+        var shape = new VSCollisionSphereShape
         {
-            Transform = Transform(scale: new Vector3(1)),
-            ShapeType = WolvenKit.RED4.Types.Enums.physicsShapeType.Sphere
+            Transform = Transform(scale: new Vector3(1))
         };
 
         Assert.False(CollisionCheckService.IsCollisionSphereInsideSelectionBox(

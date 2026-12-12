@@ -246,7 +246,7 @@ public class WorldQueryService : IWorldQueryService
     /// Dispatches to the mesh, collision actor, or transform based query depending on the node.
     /// </remarks>
     private async Task<Result<AxlRemovalNodeDeletion>> QueryNode(VSNodeData nodeData,
-        VSNode node,
+        IVSNode node,
         int nodeDataIndex,
         VSQuery query)
     {
@@ -518,7 +518,7 @@ public class WorldQueryService : IWorldQueryService
     /// volume; otherwise the result is empty.
     /// </returns>
     private static Result<AxlRemovalNodeDeletion> QueryTransformNode(VSNodeData nodeData,
-        VSNode node,
+        IVSNode node,
         int nodeDataIndex,
         VSQuery query)
     {
@@ -555,7 +555,7 @@ public class WorldQueryService : IWorldQueryService
     /// non-required filters, or when all required filters pass and at least one non-required filter
     /// matches; otherwise <c>false</c>.
     /// </returns>
-    private static bool NodeMatchesFilters(VSNodeData nodeData, VSNode node, int nodeDataIndex, VSQuery query)
+    private static bool NodeMatchesFilters(VSNodeData nodeData, IVSNode node, int nodeDataIndex, VSQuery query)
     {
         if (query.NodeFilters.Count == 0)
             return true;

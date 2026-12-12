@@ -8,5 +8,5 @@ public class NodeTypeFilter : IVSNodeQueryFilter
 
     public bool Required { get; set; } = true;
 
-    public bool Filter(VSNodeData nodeData, VSNode node, int index) => NodeTypes.Contains(node.Type);
+    public bool Filter(VSNodeData nodeData, IVSNode node, int index) => NodeTypes.Contains(node.Type);
 }

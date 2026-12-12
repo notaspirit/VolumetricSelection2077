@@ -8,7 +8,7 @@ public class ResourcePathFilter : IVSNodeQueryFilter
     public List<string> ResourcePathRegexPatterns = [];
     public bool Required { get; set; } = false;
 
-    public bool Filter(VSNodeData nodeData, VSNode node, int index)
+    public bool Filter(VSNodeData nodeData, IVSNode node, int index)
     {
         if (ResourcePathRegexPatterns.Count == 0)
             return true;

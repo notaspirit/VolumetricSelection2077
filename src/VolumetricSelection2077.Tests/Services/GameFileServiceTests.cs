@@ -102,7 +102,7 @@ public class GameFileServiceTests
         {
             Nodes =
             [
-                new VSNode
+                new VSResourceNode
                 {
                     ResourcePath = "base\\mesh.mesh",
                     Type = "worldMeshNode"
@@ -120,7 +120,7 @@ public class GameFileServiceTests
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
         var node = Assert.Single(result.Data.Nodes);
-        Assert.Equal("base\\mesh.mesh", node.ResourcePath);
+        Assert.Equal("base\\mesh.mesh", ((VSResourceNode)node).ResourcePath);
     }
 
     [Fact]
