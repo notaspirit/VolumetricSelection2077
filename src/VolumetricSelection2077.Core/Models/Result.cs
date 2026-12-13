@@ -28,6 +28,10 @@ public class Result
         if (string.IsNullOrEmpty(message))
             return;
         
+        #if DEBUG
+        Console.WriteLine(message);
+        #endif
+        
         if (string.IsNullOrEmpty(_message))
         {
             _message = message;
