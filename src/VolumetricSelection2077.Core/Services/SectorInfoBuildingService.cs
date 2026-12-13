@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MessagePack;
 using SharpDX;
 using VolumetricSelection2077.Core.Components;
@@ -113,19 +114,19 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
                 return result;
             }
 
-            Task<Result>[] tasks;
+            var tasks = new ConcurrentBag<(string, Result)>();
             try
             {
-                tasks =
-                [
-                    .. sectors.Select(s => Task.Run(() =>
-                    {
-                        var res = BuildSectorInfo(s.Path, s.Database, verbose);
-                        progressService?.AddProgress(ProcessingProgressSection, 1);
-                        return res;
-                    }))
-                ];
-                await Task.WhenAll(tasks);
+                var pOptions = new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = Environment.ProcessorCount * 3
+                };
+                await Parallel.ForEachAsync(sectors, pOptions, async (sector, _) =>
+                {
+                    var res = await BuildSectorInfo(sector.Path, sector.Database, verbose);
+                    progressService?.AddProgress(ProcessingProgressSection, 1);
+                    tasks.Add((sector.Path, res));
+                });
             }
             finally
             {
@@ -137,18 +138,17 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
                 }
             }
 
-            for (var i = 0; i < tasks.Length; i++)
+            foreach (var sectorRes in tasks)
             {
-                var sectorResult = tasks[i].Result;
-                switch (sectorResult.Status)
+                switch (sectorRes.Item2.Status)
                 {
                     case ResultStatus.Error:
                         result.Status = ResultStatus.Warning;
-                        result.AddMessage($"Failed to build bounds for {sectors[i].Path}: {sectorResult.Message}");
+                        result.AddMessage($"Failed to build bounds for {sectorRes.Item1}: {sectorRes.Item2.Message}");
                         break;
                     case ResultStatus.Warning:
                         result.Status = ResultStatus.Warning;
-                        result.AddMessage($"Warning when building bounds for {sectors[i].Path}: {sectorResult.Message}");
+                        result.AddMessage($"Warning when building bounds for {sectorRes.Item1}: {sectorRes.Item2.Message}");
                         break;
                 }
             }
