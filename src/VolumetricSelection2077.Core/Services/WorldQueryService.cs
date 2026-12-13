@@ -286,9 +286,9 @@ public class WorldQueryService : IWorldQueryService
 
         var queryResult = resolvedNode switch
         {
-            VSResourceNode resourceNode when IsMeshNode(resourceNode) => QueryMeshNode(nodeData, resourceNode, node.Type,
+            IVSResourceNode resourceNode when IsMeshNode(resourceNode) => QueryMeshNode(nodeData, resourceNode, node.Type,
                 nodeDataIndex, query),
-            VSCollisionNode collisionNode => await QueryActorNode(collisionNode, node.Type, nodeDataIndex, query),
+            IVSCollisionNode collisionNode => await QueryActorNode(collisionNode, node.Type, nodeDataIndex, query),
             _ => QueryTransformNode(nodeData, node, nodeDataIndex, query)
         };
 
