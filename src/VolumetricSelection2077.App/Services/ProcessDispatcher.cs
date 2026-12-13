@@ -177,7 +177,7 @@ public class ProcessDispatcher
         }
         
         var nodeCount = queryResult.Data.Streaming.Sectors.Select(s => s.NodeDeletions.Count).Sum();
-        var actorCount = queryResult.Data.Streaming.Sectors.SelectMany(s => s.NodeDeletions).Sum(n => n.ActorDeletions.Count);
+        var actorCount = queryResult.Data.Streaming.Sectors.SelectMany(s => s.NodeDeletions).Sum(n => n.ActorDeletions?.Count ?? 0);
         Logger.Info($"Found {nodeCount} node deletions and {actorCount} actor deletions across {queryResult.Data.Streaming.Sectors.Count} sectors");
         
         var postProcessRes = _postProcessingService.Run(queryResult.Data);
