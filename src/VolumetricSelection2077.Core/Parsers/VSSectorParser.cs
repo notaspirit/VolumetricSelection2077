@@ -426,7 +426,9 @@ public class VSSectorParser : IVSSectorParser
                                 {
                                     Position = actor.Transform.Position.ToSDXV3(),
                                     Rotation = actor.Transform.Orientation.ToSDXQ(),
-                                    Scale = innerNode.Scales[actor.ScaleIndex].ToSDXV3()
+                                    Scale = innerNode.Scales.TryGetElementAt(actor.ScaleIndex, out var wScale)
+                                        ? wScale!.ToSDXV3()
+                                        : new Vector3(1)
                                 },
                                 Shapes = new VSCollisionShape[actor.ShapeCount]
                             };
