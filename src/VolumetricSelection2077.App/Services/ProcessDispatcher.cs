@@ -74,7 +74,7 @@ public class ProcessDispatcher
         try
         {
             var validationResult = _validationService.ValidateInput(_settings.Data.GameDirectory, _settings.Data.OutputFilename);
-            if (!await EvaluateInputValidation(validationResult, progressService))
+            if (!await EvaluateInputValidation(validationResult, progressService, customRemovalFile != null))
             {
                 result.Status = ResultStatus.Error;
                 result.AddMessage("Invalid inputs, see log for details");
@@ -240,7 +240,7 @@ public class ProcessDispatcher
     /// <param name="vr"></param>
     /// <param name="parentProgress"></param>
     /// <returns>true if all are valid, false if at least one is invalid</returns>
-    private async Task<bool> EvaluateInputValidation(Enums.InputValidationResult vr, IProgressService? parentProgress = null)
+    private async Task<bool> EvaluateInputValidation(Enums.InputValidationResult vr, IProgressService? parentProgress = null, bool hasRemovalFileOverride = false)
     {
         int invalidCount = 0;
         bool invalidRegex = false;
@@ -271,7 +271,7 @@ public class ProcessDispatcher
             }
         }
 
-        if (vr.SelectionFileExists)
+        if (hasRemovalFileOverride || vr.SelectionFileExists)
             Logger.Success("Selection File           : OK");
         else
         {

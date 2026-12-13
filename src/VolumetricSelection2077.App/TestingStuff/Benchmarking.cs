@@ -22,21 +22,22 @@ public class Benchmarking
 {
     private readonly ValidationService _validationService;
     private readonly DialogService _dialogService;
-    private readonly SectorInfoBuildingService _boundingBoxBuildingService;
+    private readonly ISectorInfoBuildingService _boundingBoxBuildingService;
     private readonly SettingsService _settings;
-    private readonly CacheService _cacheService;
-    private readonly ProgressService _progress;
-    private readonly GameFileService _gfs;
+    private readonly ICacheService _cacheService;
+    private readonly IProgressService _progress;
+    private readonly IGameFileService _gfs;
     private readonly IArchiveManager _archiveManager;
     
     private const int BenchmarkCount = 3;
     
     public Benchmarking(DialogService dialogService,
         ValidationService validationService,
-        SectorInfoBuildingService boundingBoxBuildingService,
-        SettingsService settings, CacheService cacheService,
-        ProgressService progress,
-        GameFileService gameFileService,
+        ISectorInfoBuildingService boundingBoxBuildingService,
+        SettingsService settings, 
+        ICacheService cacheService,
+        IProgressService progress,
+        IGameFileService gameFileService,
         IArchiveManager archiveManager)
     {
         _validationService = validationService;
@@ -107,9 +108,12 @@ public class Benchmarking
         
         sw.Start();
         
-        await processDispatcher.StartProcess(Path.Combine(definitionDir.FullName, "selection.json"));
+        var result = await processDispatcher.StartProcess(Path.Combine(definitionDir.FullName, "selection.json"));
         
         sw.Stop();
+        
+        Logger.Info(result.Message);
+        
         return sw.Elapsed;
     }
 
