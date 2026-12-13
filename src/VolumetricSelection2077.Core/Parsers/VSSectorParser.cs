@@ -453,6 +453,8 @@ public class VSSectorParser : IVSSectorParser
 
                             vsInnerNode.Actors[cookedActorIndex] = vsActor;
                         }
+
+                        ((VSCookedNode)parsedNode).InnerNodes[i] = vsInnerNode;
                     }
                     break;
                 default:
@@ -538,8 +540,11 @@ public class VSSectorParser : IVSSectorParser
                     transforms = new VSTransform[instancedNode.WorldTransformsBuffer.NumElements];
                     var transformsInstancedBuffer = instancedNode.WorldTransformsBuffer.SharedDataBuffer.Chunk.Buffer.Data as V2310.WorldTransformsBuffer;
                     int transformsInstancedIndex = 0;
-                    foreach (var transform in transformsInstancedBuffer.Transforms.ToArray().AsSpan((int)(uint)instancedNode.WorldTransformsBuffer.StartIndex, (int)(uint)instancedNode.WorldTransformsBuffer.NumElements))
+                    var instStart = (int)(uint)instancedNode.WorldTransformsBuffer.StartIndex;
+                    var instCount = (int)(uint)instancedNode.WorldTransformsBuffer.NumElements;
+                    for (var ii = 0; ii < instCount; ii++)
                     {
+                        var transform = transformsInstancedBuffer.Transforms[instStart + ii];
                         transforms[transformsInstancedIndex] = new VSTransform()
                         {
                             Position = transform.Translation.ToSDXV3(),
@@ -626,10 +631,11 @@ public class VSSectorParser : IVSSectorParser
                     }
                     
                     int foliageTransformIndex = 0;
-                    foreach (var transform in fb.Populations.ToArray()
-                                 .AsSpan((int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesBegin,
-                                     (int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesCount))
+                    var folStart = (int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesBegin;
+                    var folCount = (int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesCount;
+                    for (var fi = 0; fi < folCount; fi++)
                     {
+                        var transform = fb.Populations[folStart + fi];
                         transforms[foliageTransformIndex] = new VSTransform()
                         {
                             Position = transform.Position.ToSDXV3() +
@@ -692,12 +698,13 @@ public class VSSectorParser : IVSSectorParser
                     }
                     break;
             }
-
+            
             nodeDataOut[nodeDataIndex] = new VSNodeData()
             {
                 NodeIndex = (int)(uint)nodeDataEntry.NodeIdx,
                 Transforms = transforms,
-                AABB = nodeBoundingBox
+                AABB = nodeBoundingBox,
+                InnerNodeIndex = nodeDataEntry is worldCompiledNodeInstanceSetupInfo v68SetupInfo ? (int)(uint)v68SetupInfo.InstanceIndex : -1
             };
             nodeDataIndex++;
         }
