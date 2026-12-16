@@ -111,7 +111,7 @@ public class GameFileService : IGameFileService
             return result;
         }
         
-        var db = _archiveManager.Lookup(path, ArchiveManagerScope.Mods) != null ? CacheDatabase.Modded : CacheDatabase.Vanilla;
+        var db = _archiveManager.Lookup(path, ArchiveManagerScope.Basegame).HasValue ? CacheDatabase.Vanilla : CacheDatabase.Modded;
 
         if (typeof(T) == typeof(VSMesh))
         {
