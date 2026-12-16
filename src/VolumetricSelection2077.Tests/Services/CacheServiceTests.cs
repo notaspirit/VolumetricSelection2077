@@ -245,18 +245,21 @@ public class CacheServiceTests : IAsyncLifetime
     [Fact]
     public void SerializeSectorBoundingBoxesToStruct_SerializesVanillaBounds()
     {
-        var box = new SharpDX.BoundingBox(new SharpDX.Vector3(-10, -10, -10), new SharpDX.Vector3(10, 10, 10));
-        var bbBytes = MessagePackSerializer.Serialize(box);
-        _cacheService.WriteSingleEntry(new WriteCacheRequest("test_sector", bbBytes, CacheDatabase.VanillaBounds));
+        var info = new VSSectorInfo()
+        {
+            BoundingBox = new SharpDX.BoundingBox(new SharpDX.Vector3(-10, -10, -10), new SharpDX.Vector3(10, 10, 10))
+        };
+        var infoBytes = MessagePackSerializer.Serialize(info);
+        _cacheService.WriteSingleEntry(new WriteCacheRequest("test_sector", infoBytes, CacheDatabase.VanillaBounds));
 
         var result = _cacheService.SerializeSectorBoundingBoxesToStruct();
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
         Assert.Equal(GameVersion, result.Data.GameVersion);
-        var entry = Assert.Single(result.Data.SectorBoundingBoxes);
+        var entry = Assert.Single(result.Data.SectorInfos);
         Assert.Equal("test_sector", entry.Key);
-        Assert.Equal(box, entry.Value);
+        Assert.Equal(info, entry.Value);
     }
 
     [Fact]

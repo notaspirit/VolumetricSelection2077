@@ -643,22 +643,22 @@ public partial class CacheService : ICacheService
     /// Serializes the vanilla sector bounding boxes stored in the cache to a struct.
     /// </summary>
     /// <returns>A result containing the serialized bounding boxes.</returns>
-    public Result<SerializedSectorBoundingBoxes> SerializeSectorBoundingBoxesToStruct()
+    public Result<SerializedSectorInfos> SerializeSectorBoundingBoxesToStruct()
     {
         if (!_isInitialized)
         {
-            var errorResult = new Result<SerializedSectorBoundingBoxes> { Status = ResultStatus.Error };
+            var errorResult = new Result<SerializedSectorInfos> { Status = ResultStatus.Error };
             errorResult.AddMessage("Cache service must be initialized before serializing sector bounds");
             return errorResult;
         }
 
         try
         {
-            var outData = new SerializedSectorBoundingBoxes();
+            var outData = new SerializedSectorInfos();
             var metadataResult = GetMetadata();
             if (metadataResult.Status == ResultStatus.Error || metadataResult.Data == null)
             {
-                var errorResult = new Result<SerializedSectorBoundingBoxes> { Status = ResultStatus.Error };
+                var errorResult = new Result<SerializedSectorInfos> { Status = ResultStatus.Error };
                 errorResult.AddMessage($"Failed to serialize sector bounds: {metadataResult.Message}");
                 return errorResult;
             }
@@ -666,18 +666,18 @@ public partial class CacheService : ICacheService
             var cacheMetadata = metadataResult.Data;
             outData.GameVersion = cacheMetadata.GameVersion;
             outData.DatabaseVersion = cacheMetadata.DatabaseVersion;
-            outData.SectorBoundingBoxes = new List<KeyValuePair<string, BoundingBox>>();
+            outData.SectorInfos = new List<KeyValuePair<string, VSSectorInfo>>();
             using var tx = _env.BeginTransaction();
             using var cursor = tx.CreateCursor(_vanillaBoundsDatabase);
             while (cursor.Next() == MDBResultCode.Success)
             {
                 var entry = cursor.GetCurrent();
-                outData.SectorBoundingBoxes.Add(new KeyValuePair<string, BoundingBox>(
+                outData.SectorInfos.Add(new KeyValuePair<string, VSSectorInfo>(
                     Encoding.Default.GetString(entry.Item2.CopyToNewArray()),
-                    MessagePackSerializer.Deserialize<BoundingBox>(entry.Item3.CopyToNewArray())));
+                    MessagePackSerializer.Deserialize<VSSectorInfo>(entry.Item3.CopyToNewArray())));
             }
 
-            return new Result<SerializedSectorBoundingBoxes>
+            return new Result<SerializedSectorInfos>
             {
                 Status = ResultStatus.Ok,
                 Data = outData
@@ -685,7 +685,7 @@ public partial class CacheService : ICacheService
         }
         catch (Exception ex)
         {
-            var result = new Result<SerializedSectorBoundingBoxes> { Status = ResultStatus.Error };
+            var result = new Result<SerializedSectorInfos> { Status = ResultStatus.Error };
             result.AddMessage($"Failed to serialize sector bounds: {ex.Message}");
             return result;
         }
@@ -767,7 +767,7 @@ public partial class CacheService : ICacheService
             if (clearResult.Status == ResultStatus.Error)
                 return clearResult;
 
-            var dump = MessagePackSerializer.Deserialize<SerializedSectorBoundingBoxes>(File.ReadAllBytes(path));
+            var dump = MessagePackSerializer.Deserialize<SerializedSectorInfos>(File.ReadAllBytes(path));
             if (dump == null)
                 return new Result(ResultStatus.Error, "File does not contain valid sector bounds!");
 
@@ -780,7 +780,7 @@ public partial class CacheService : ICacheService
                 return new Result(ResultStatus.Error, "File does not match current cache version!");
 
             using var tx = _env.BeginTransaction();
-            foreach (var sector in dump.SectorBoundingBoxes)
+            foreach (var sector in dump.SectorInfos)
             {
                 var status = tx.Put(_vanillaBoundsDatabase, Encoding.UTF8.GetBytes(sector.Key), MessagePackSerializer.Serialize(sector.Value));
                 if (status != MDBResultCode.Success)
@@ -794,7 +794,7 @@ public partial class CacheService : ICacheService
             if (setMetadataResult.Status == ResultStatus.Error)
                 return setMetadataResult;
 
-            return new Result(ResultStatus.Ok, $"Loaded {dump.SectorBoundingBoxes.Count} sector bounds from file {path}...");
+            return new Result(ResultStatus.Ok, $"Loaded {dump.SectorInfos.Count} sector bounds from file {path}...");
         }
         catch (Exception ex)
         {

@@ -39,7 +39,7 @@ public interface ICacheService
 
     Result SetMetaDataVanillaBoundsStatus(bool newValue);
 
-    Result<SerializedSectorBoundingBoxes> SerializeSectorBoundingBoxesToStruct();
+    Result<SerializedSectorInfos> SerializeSectorBoundingBoxesToStruct();
 
     Result<byte[]> SerializeSectorBoundingBoxesToMemory();
 

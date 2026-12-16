@@ -13,6 +13,7 @@ using VolumetricSelection2077.App.Services;
 using VolumetricSelection2077.App.TestingStuff;
 using VolumetricSelection2077.App.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Services;
 using Path = System.IO.Path;
 
@@ -86,8 +87,27 @@ public partial class DebugWindow : Window
     {
         _debugWindowViewModel.IsProcessing = true;
         var cs = App.AppHost!.Services.GetRequiredService<ICacheService>();
-        cs.SerializeSectorBoundingBoxesToFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VolumetricSelection2077", "debug",
-            $"{1 + 1}-{ICacheService.CurrentCacheVersion}"));
+        var settings = App.AppHost!.Services.GetRequiredService<SettingsService>();
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "VolumetricSelection2077", "debug",
+            $"{Utils.GetExeVersion(settings.Data.GameExecutable)}-{ICacheService.CurrentCacheVersion}.bin");
+        var res = cs.SerializeSectorBoundingBoxesToFile(path);
+
+        switch (res.Status)
+        {
+            case ResultStatus.Ok:
+                Logger.Info($"Serialized bounds to {path}");
+                break;
+            case ResultStatus.Warning:
+                Logger.Warning($"Serialized bounds with warning {res.Message} to {path}");
+                break;
+            case ResultStatus.Error:
+                Logger.Error($"Failed to serialize bounds with error {res.Message}");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException();
+        }
+        
         _debugWindowViewModel.IsProcessing = false;
     }
 
@@ -95,9 +115,27 @@ public partial class DebugWindow : Window
     {
         _debugWindowViewModel.IsProcessing = true;
         var cacheService = App.AppHost!.Services.GetRequiredService<ICacheService>();
-        var cacheMetadata = cacheService.GetMetadata();
-        cacheService.LoadSectorBBFromFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VolumetricSelection2077", "debug",
-            $"{cacheMetadata.Data.GameVersion}-{cacheMetadata.Data.DatabaseVersion}.bin"));
+        var settings = App.AppHost!.Services.GetRequiredService<SettingsService>();
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "VolumetricSelection2077", "debug",
+            $"{Utils.GetExeVersion(settings.Data.GameExecutable)}-{ICacheService.CurrentCacheVersion}.bin");
+        var res = cacheService.LoadSectorBBFromFile(path);
+        
+        switch (res.Status)
+        {
+            case ResultStatus.Ok:
+                Logger.Info($"Loaded bounds from {path}");
+                break;
+            case ResultStatus.Warning:
+                Logger.Warning($"Loaded bounds with warning {res.Message} from {path}");
+                break;
+            case ResultStatus.Error:
+                Logger.Error($"Failed to load bounds with error {res.Message}");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException();
+        }
+        
         _debugWindowViewModel.IsProcessing = false;
     }
 
