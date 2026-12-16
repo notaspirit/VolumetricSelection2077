@@ -19,6 +19,11 @@ public interface IProgressService
     void Clear();
 
     /// <summary>
+    /// Sets all sections to be fully completed.
+    /// </summary>
+    void CompleteAll();
+
+    /// <summary>
     /// Adds the given amount to the <see cref="IProgressSection.Current"/> value of the section
     /// identified by <paramref name="sectionId"/>. Does nothing if no such section is registered.
     /// </summary>

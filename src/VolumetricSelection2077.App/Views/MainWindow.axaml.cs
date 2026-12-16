@@ -138,8 +138,6 @@ public partial class MainWindow : Window
                     break;
                     
             }
-
-
         }
         catch (Exception ex)
         {
@@ -147,6 +145,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _progressService.CompleteAll();
             processProgress.OnProgressChanged -= ReportProcessProgress;
             _dispatcherTimer.Stop();
             var formattedTime = Utils.FormatElapsedTime(_dispatcherTimer.Elapsed);

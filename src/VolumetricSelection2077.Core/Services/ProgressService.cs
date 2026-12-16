@@ -45,6 +45,21 @@ public class ProgressService : IProgressService
     }
 
     /// <summary>
+    /// Sets all sections to be fully completed.
+    /// </summary>
+    public void CompleteAll()
+    {
+        lock (Lock)
+        {
+            foreach (var section in _sections)
+            {
+                section.Current = section.Target;
+            }
+            OnProgressChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
     /// Adds the given amount to the <see cref="IProgressSection.Current"/> value of the section
     /// identified by <paramref name="sectionId"/>. Does nothing if no such section is registered.
     /// </summary>
