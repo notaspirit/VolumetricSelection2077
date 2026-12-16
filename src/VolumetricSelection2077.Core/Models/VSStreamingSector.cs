@@ -17,14 +17,13 @@ namespace VolumetricSelection2077.Core.Models
     [MessagePackObject]
     public class VSTransform
     {
-        [Key(0)]
-        public Vector3 Position { get; set; }
-    
-        [Key(1)]
-        public Quaternion Rotation { get; set; }
-    
-        [Key(2)]
-        public Vector3 Scale { get; set; }
+        [Key(0)] 
+        public Vector3 Position { get; set; } = new(0);
+
+        [Key(1)] 
+        public Quaternion Rotation { get; set; } = Quaternion.Identity;
+
+        [Key(2)] public Vector3 Scale { get; set; } = new(1);
     }
 
     [MessagePackObject]
