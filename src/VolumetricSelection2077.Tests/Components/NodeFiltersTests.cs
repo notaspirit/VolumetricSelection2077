@@ -11,11 +11,11 @@ public class NodeFiltersTests
         NodeIndex = 0
     };
 
-    private static VSNode Node(string? resourcePath = null, string? debugName = null, string? type = null) => new()
+    private static VSNode Node(string? resourcePath = null, string? debugName = null, string? type = null) => new VSResourceNode
     {
         Type = type ?? "worldStaticMeshNode",
-        ResourcePath = resourcePath,
-        DebugName = debugName
+        ResourcePath = resourcePath ?? "",
+        DebugName = debugName ?? ""
     };
 
     [Fact]

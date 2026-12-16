@@ -1,7 +1,9 @@
+using DynamicData.Kernel;
 using MessagePack;
 using SharpDX;
 using VolumetricSelection2077.Core.Converters.Simple;
 using VolumetricSelection2077.Core.Enums;
+using VolumetricSelection2077.Core.Extensions;
 using VolumetricSelection2077.Core.Models;
 using VolumetricSelection2077.Core.Services;
 using WolvenKit.Common;
@@ -10,7 +12,7 @@ using WolvenKit.RED4.Archive.CR2W;
 using WolvenKit.RED4.Types;
 using Quaternion = SharpDX.Quaternion;
 using Vector3 = SharpDX.Vector3;
-using worldNodeData = WolvenKit.RED4.Archive.Buffer.worldNodeData;
+using V2310 = WolvenKit.RED4.Types.Legacy.V2310;
 
 namespace VolumetricSelection2077.Core.Parsers;
 
@@ -43,6 +45,14 @@ public class VSSectorParser : IVSSectorParser
             result.AddMessage("Input file is not a world streaming sector");
             return result;
         }
+
+        if (sector.Version != 62 && sector.Version != 68)
+        {
+            result.Status = ResultStatus.Error;
+            result.AddMessage($"Sector version {sector.Version} is not supported");
+            return result;
+        }
+        
     
         foreach (var efile in input.EmbeddedFiles)
         {
@@ -62,148 +72,479 @@ public class VSSectorParser : IVSSectorParser
         
         var nodes = new VSNode[sector.Nodes.Count];
         
+
         int nodeIndex = 0;
         foreach (var node in sector.Nodes)
         {
-            
-            ulong? sectorHash = null;
-            VSCollisionActor[]? actors = null;
-            string? resourcePath = null;
-            
+            VSNode parsedNode;
+
             switch (node.Chunk)
             {
                 case worldMeshNode meshNode:
-                    resourcePath = meshNode.Mesh.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = meshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
-                case worldInstancedMeshNode instancedMeshNode:
-                    resourcePath = instancedMeshNode.Mesh.DepotPath;
+
+                case V2310.worldInstancedMeshNode instancedMeshNode:
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = instancedMeshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldInstancedOccluderNode instancedOccluderNode:
-                    resourcePath = instancedOccluderNode.Mesh.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = instancedOccluderNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldTerrainMeshNode terrainMeshNode:
-                    resourcePath = terrainMeshNode.MeshRef.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = terrainMeshNode.MeshRef.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldBendedMeshNode bendedMeshNode:
-                    resourcePath = bendedMeshNode.Mesh.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = bendedMeshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldPhysicalDestructionNode destructionNode:
-                    resourcePath = destructionNode.Mesh.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = destructionNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldFoliageNode foliageNode:
-                    resourcePath = foliageNode.Mesh.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = foliageNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldStaticOccluderMeshNode staticOccluderMeshNode:
-                    resourcePath = staticOccluderMeshNode.Mesh.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = staticOccluderMeshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldStaticDecalNode staticDecalNode:
-                    resourcePath = staticDecalNode.Material.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = staticDecalNode.Material.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldEffectNode effectNode:
-                    resourcePath = effectNode.Effect.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = effectNode.Effect.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldStaticParticleNode staticParticleNode:
-                    resourcePath = staticParticleNode.ParticleSystem.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = staticParticleNode.ParticleSystem.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldPrefabNode prefabNode:
-                    resourcePath = prefabNode.Prefab.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = prefabNode.Prefab.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldEntityNode entityNode:
-                    resourcePath = entityNode.EntityTemplate.DepotPath;
+                    parsedNode = new VSResourceNode
+                    {
+                        ResourcePath = entityNode.EntityTemplate.DepotPath.GetResolvedText() ?? ""
+                    };
                     break;
+
                 case worldCollisionNode collisionNode:
-                    sectorHash = collisionNode.SectorHash;
-                    actors = new VSCollisionActor[collisionNode.NumActors];
                     var collisionActorBuffer = collisionNode.CompiledData.Data as CollisionBuffer;
-                    int actorIndex = 0;
+                    var actors = new VSCollisionActor[collisionNode.NumActors];
+
+                    var actorIndex = 0;
                     foreach (var actor in collisionActorBuffer.Actors)
                     {
                         var actorPosition = FixedPointVector3Converter.PosBitsToVec3(actor.Position);
                         var actorRotation = actor.Orientation.ToSDXQ();
                         var actorScale = actor.Scale.ToSDXV3();
-                        var shapes = new VSActorShape[actor.Shapes.Count];
-                        int shapesIndex = 0;
+
+                        var shapes = new VSCollisionShape[actor.Shapes.Count];
+                        var shapesIndex = 0;
+
                         foreach (var shape in actor.Shapes)
                         {
-                            var shapeTypeString = shape.ShapeType.ToString();
-                            var shapePosition = shape.Position.ToSDXV3();
-                            var shapeRotation = shape.Rotation.ToSDXQ();
-                            var shapeScale = new SharpDX.Vector3(1,1,1);
-                            ulong? shapeHash = null;
+                            VSCollisionShape vsShape;
                             
-                            switch (shape)
+                            switch (shape.ShapeType.GetEnumValue())
                             {
-                                case CollisionShapeSimple simpleShape:
-                                    shapeScale = simpleShape.Size.ToSDXV3();
+                                case WolvenKit.RED4.Types.Enums.physicsShapeType.Box:
+                                    var boxShape = shape as CollisionShapeSimple;
+                                    vsShape = new VSCollisionBoxShape
+                                    {
+                                        Transform = new VSTransform
+                                        {
+                                            Scale = boxShape!.Size.ToSDXV3()
+                                        }
+                                    };
                                     break;
-                                case CollisionShapeMesh meshShape:
-                                    shapeHash = meshShape.Hash;
+                                case WolvenKit.RED4.Types.Enums.physicsShapeType.Sphere:
+                                    var sphereShape = shape as CollisionShapeSimple;
+                                    vsShape = new VSCollisionSphereShape
+                                    {
+                                        Transform = new VSTransform
+                                        {
+                                            Scale = sphereShape!.Size.ToSDXV3()
+                                        }
+                                    };
                                     break;
+                                case WolvenKit.RED4.Types.Enums.physicsShapeType.Capsule:
+                                    var capsuleShape = shape as CollisionShapeSimple;
+                                    vsShape = new VSCollisionCapsuleShape
+                                    {
+                                        Transform = new VSTransform
+                                        {
+                                            Scale = capsuleShape!.Size.ToSDXV3()
+                                        }
+                                    };
+                                    break;
+                                case WolvenKit.RED4.Types.Enums.physicsShapeType.ConvexMesh:
+                                case WolvenKit.RED4.Types.Enums.physicsShapeType.TriangleMesh:
+                                    var meshShape = shape as CollisionShapeMesh;
+                                    vsShape = new VSCollisionMeshShape()
+                                    {
+                                        Hash = meshShape!.Hash,
+                                        Transform = new VSTransform
+                                        {
+                                            Scale = new Vector3(1)
+                                        }
+                                    };
+                                    break;
+                                default:
+                                    warnings.Add($"Invalid shape type: {shape.ShapeType}");
+                                    continue;
                             }
 
-                            var parsedShapeType = Enum.TryParse(shapeTypeString, out WolvenKit.RED4.Types.Enums.physicsShapeType shapeType);
-                            if (!parsedShapeType)
-                                warnings.Add($"Invalid shape type: {shapeTypeString}");
-                            
-                            shapes[shapesIndex] = new VSActorShape()
-                            {
-                                ShapeType = shapeType,
-                                Hash = shapeHash,
-                                Transform = new VSTransform()
-                                {
-                                    Position = shapePosition,
-                                    Rotation = shapeRotation,
-                                    Scale = shapeScale
-                                }
-                            };
+                            vsShape.Transform.Position = shape.Position.ToSDXV3();
+                            vsShape.Transform.Rotation = shape.Rotation.ToSDXQ();
+
+                            shapes[shapesIndex] = vsShape;
+
                             shapesIndex++;
                         }
 
-                        actors[actorIndex] = new VSCollisionActor()
+                        actors[actorIndex] = new VSCollisionActor
                         {
                             Shapes = shapes,
-                            Transform = new VSTransform()
+                            Transform = new VSTransform
                             {
                                 Position = actorPosition,
                                 Rotation = actorRotation,
                                 Scale = actorScale
                             }
                         };
-                        
+
                         actorIndex++;
                     }
+
+                    parsedNode = new VSCollisionNode
+                    {
+                        SectorHash = collisionNode.SectorHash,
+                        Actors = actors
+                    };
+                    break;
+                case worldCookedAcousticSectorNode cookedAcousticSectorNode:
+                    if (cookedAcousticSectorNode.Buffer.Data is not worldCookedAcousticSectorNodeBuffer
+                        cookedAcousticSectorNodeBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedAcousticSectorNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedAcousticSectorNodeBuffer)} got {cookedAcousticSectorNode.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    parsedNode = new VSCookedNode
+                    {
+                        InnerNodes =
+                        [
+                            .. cookedAcousticSectorNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
+                                { ResourcePath = innerNode.Data.DepotPath.GetResolvedText() ?? "" })
+                        ]
+                    };
+                    break;
+                case worldCookedBendedMeshNode cookedBendedMeshNode:
+                    if (cookedBendedMeshNode.Buffer.Data is not worldCookedBendedMeshNodeBuffer
+                        cookedBendedMeshNodeBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedBendedMeshNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedBendedMeshNodeBuffer)} got {cookedBendedMeshNode.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    parsedNode = new VSCookedNode
+                    {
+                        InnerNodes =
+                        [
+                            .. cookedBendedMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
+                                { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                        ]
+                    };
+                    break;
+                case worldCookedMeshNode cookedMeshNode:
+                    switch(cookedMeshNode.Buffer.Data)
+                    {
+                        case worldCookedStaticMeshNodeBuffer cookedStaticMeshNodeBuffer:
+                            parsedNode = new VSCookedNode
+                            {
+                                InnerNodes =
+                                [
+                                    .. cookedStaticMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
+                                        { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                                ]
+                            };
+                            break;
+                        case worldCookedGenericProxyMeshNode_Buffer cookedGenericProxyMeshNodeBuffer:
+                            parsedNode = new VSCookedNode
+                            {
+                                InnerNodes =
+                                [
+                                    .. cookedGenericProxyMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
+                                        { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                                ]
+                            };
+                            break;
+                        default:
+                            result.Status = ResultStatus.Warning;
+                            result.AddMessage($"{typeof(worldCookedMeshNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedStaticMeshNodeBuffer)} or {typeof(worldCookedGenericProxyMeshNode_Buffer)} got {cookedMeshNode.Buffer.Data.GetType()}");
+                            parsedNode = new VSNode();
+                            break;
+                    }
+                    break;
+                case worldCookedStaticDecalNode cookedStaticDecalNode:
+                    if (cookedStaticDecalNode.Buffer.Data is not worldCookedStaticDecalNodeBuffer
+                        cookedStaticDecalNodeBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedStaticDecalNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedStaticDecalNodeBuffer)} got {cookedStaticDecalNode.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    parsedNode = new VSCookedNode
+                    {
+                        InnerNodes =
+                        [
+                            .. cookedStaticDecalNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
+                                { ResourcePath = innerNode.Material.DepotPath.GetResolvedText() ?? "" })
+                        ]
+                    };
+                    break;
+                case worldInstancedMeshNode cookedInstancedMeshNode:
+                    if (cookedInstancedMeshNode.Buffer.Data is not worldInstancedMeshNodeBuffer
+                        cookedInstancedMeshNodeBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldInstancedMeshNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldInstancedMeshNodeBuffer)} got {cookedInstancedMeshNode.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    parsedNode = new VSCookedNode
+                    {
+                        InnerNodes =
+                        [
+                            .. cookedInstancedMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
+                                { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                        ]
+                    };
+                    break;
+                case worldCookedCollisionNode cookedCollisionNode:
+                    if (cookedCollisionNode.Buffer.Data is not worldCookedCollisionInfoBuffer
+                        cookedCollisionInfoBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedCollisionNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedCollisionInfoBuffer)} got {cookedCollisionNode.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    if (cookedCollisionNode.CompiledData.Buffer.Data is not worldCookedCollisionNodeBuffer
+                        cookedCollisionNodeBuffer)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedCollisionNode)} at index {nodeIndex} contains invalid buffer: expected {typeof(worldCookedCollisionNodeBuffer)} got {cookedCollisionNode.CompiledData.Buffer.Data.GetType()}");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+
+                    if (cookedCollisionInfoBuffer.CollisionNodeInfos.Count !=
+                        cookedCollisionNodeBuffer.CollisionNodes.Count)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldCookedCollisionNode)} at index {nodeIndex} contains invalid buffers: collision info and collision inner node counts do not match");
+                        parsedNode = new VSNode();
+                        break;
+                    }
+                    
+                    
+                    parsedNode = new VSCookedNode
+                    {
+                        InnerNodes = new IVSInnterNode[cookedCollisionInfoBuffer.CollisionNodeInfos.Count]
+                    };
+
+                    for (var i = 0; i < cookedCollisionInfoBuffer.CollisionNodeInfos.Count; i++)
+                    {
+                        var info = cookedCollisionInfoBuffer.CollisionNodeInfos[i];
+                        var innerNode = cookedCollisionNodeBuffer.CollisionNodes[i];
+
+                        var vsInnerNode = new VSInnerCollisionNode
+                        {
+                            SectorHash = info.SectorHash,
+                            Actors = new VSCollisionActor[innerNode.Actors.Count]
+                        };
+
+                        for (var cookedActorIndex = 0; cookedActorIndex < innerNode.Actors.Count; cookedActorIndex++)
+                        {
+                            var actor = innerNode.Actors[cookedActorIndex];
+                            var vsActor = new VSCollisionActor
+                            {
+                                Transform = new VSTransform
+                                {
+                                    Position = actor.Transform.Position.ToSDXV3(),
+                                    Rotation = actor.Transform.Orientation.ToSDXQ(),
+                                    Scale = innerNode.Scales.TryGetElementAt(actor.ScaleIndex, out var wScale)
+                                        ? wScale!.ToSDXV3()
+                                        : new Vector3(1)
+                                },
+                                Shapes = new VSCollisionShape[actor.ShapeCount]
+                            };
+
+                            for (var si = 0; si < actor.ShapeCount; si++)
+                            {
+                                var appliedShapeIndex = si + actor.ShapeStartIndex;
+                                var shape = innerNode.Shapes[(int)(uint)innerNode.ShapeIndices[appliedShapeIndex]];
+
+                                var vsShape = VSCollisionShapeFromCollisionSourceKey(shape.CollisionSourceKey);
+                                
+                                if (innerNode.ShapePositions.TryGetElementAt(shape.ShapePositionIndex,
+                                        out var position))
+                                    vsShape.Transform.Position = position!.ToSDXV3();
+
+                                if (innerNode.ShapeRotations.TryGetElementAt(shape.ShapeRotationIndex,
+                                        out var rotation))
+                                    vsShape.Transform.Rotation = rotation!.ToSDXQ();
+
+                                vsActor.Shapes[si] = vsShape;
+                            }
+
+                            vsInnerNode.Actors[cookedActorIndex] = vsActor;
+                        }
+
+                        ((VSCookedNode)parsedNode).InnerNodes[i] = vsInnerNode;
+                    }
+                    break;
+                default:
+                    parsedNode = new VSNode();
                     break;
             }
 
-            nodes[nodeIndex] = new VSNode()
-            {
-                SectorHash = sectorHash,
-                Actors = actors,
-                DebugName = node.Chunk?.DebugName,
-                ResourcePath = resourcePath,
-                Type = node.Chunk?.GetType().Name ?? "Unknown"
-            };
-            
+            parsedNode.DebugName = node.Chunk?.DebugName.GetResolvedText() ?? "";
+            parsedNode.Type = node.Chunk?.GetType().Name ?? "Unknown";
+
+            nodes[nodeIndex] = parsedNode;
             nodeIndex++;
         }
 
-        var nodeDataBuffer = sector.NodeData.Data as CArray<worldNodeData>;
+
+        var nodeDataBuffer = sector.NodeData.Data as worldNodeDataBuffer;
         var nodeDataOut = new VSNodeData[nodeDataBuffer.Count];
         
         int nodeDataIndex = 0;
         foreach (var nodeDataEntry in nodeDataBuffer)
         {
-            VSTransform[] transforms;
+            VSTransform[] transforms = [];
             BoundingBox? nodeBoundingBox = null;
             
-            switch (sector.Nodes[nodeDataEntry.NodeIndex].Chunk)
+            switch (sector.Nodes[(int)(uint)nodeDataEntry.NodeIdx].Chunk)
             {
-                case worldInstancedMeshNode instancedNode:
-                    transforms = new VSTransform[instancedNode.WorldTransformsBuffer.NumElements];
-                    var transformsInstancedBuffer = instancedNode.WorldTransformsBuffer.SharedDataBuffer.Chunk.Buffer.Data as WorldTransformsBuffer;
-                    int transformsInstancedIndex = 0;
-                    foreach (var transform in transformsInstancedBuffer.Transforms.ToArray().AsSpan((int)(uint)instancedNode.WorldTransformsBuffer.StartIndex, (int)(uint)instancedNode.WorldTransformsBuffer.NumElements))
+                case worldInstancedMeshNode cookedInstancedMeshNode:
+                    if (cookedInstancedMeshNode.Buffer.Data is not worldInstancedMeshNodeBuffer
+                        cookedInstancedMeshNodeBuffer)
                     {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldInstancedMeshNode)} at node data index {nodeDataIndex} contains invalid buffer: expected {typeof(worldInstancedMeshNodeBuffer)} got {cookedInstancedMeshNode.Buffer.Data?.GetType()}");
+                        break;
+                    }
+
+                    if (cookedInstancedMeshNode.CookedWorldTransformsBuffer.Buffer
+                            .Data is not WorldTransformsBuffer wtb)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldInstancedMeshNode)} at node data index {nodeDataIndex} contains invalid buffer: expected {typeof(WorldTransformsBuffer)} got {cookedInstancedMeshNode.CookedWorldTransformsBuffer.Buffer.Data?.GetType()}");
+                        break;
+                    }
+
+                    if (nodeDataEntry is not worldCompiledNodeInstanceSetupInfo v68NodeData)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldInstancedMeshNode)} at node data index {nodeDataIndex} contains invalid node data");
+                        break;
+                    }
+
+                    if (cookedInstancedMeshNodeBuffer.InnerNodes.Count <= v68NodeData.InstanceIndex ||
+                        cookedInstancedMeshNodeBuffer.TransformRanges.Count <= v68NodeData.InstanceIndex)
+                    {
+                        result.Status = ResultStatus.Warning;
+                        result.AddMessage($"{typeof(worldInstancedMeshNode)} instance index at node data index {nodeDataIndex} is out of range");
+                        break;
+                    }
+
+                    var transformRange = cookedInstancedMeshNodeBuffer
+                        .TransformRanges[(int)(uint)v68NodeData.InstanceIndex];
+
+                    transforms = new VSTransform[transformRange.TransformCount];
+                    for (var i = 0; i < transformRange.TransformCount; i++)
+                    {
+                        var appliedIndex = i + transformRange.TransformIndex;
+                        if (wtb.Transforms.Count <= appliedIndex)
+                        {
+                            result.Status = ResultStatus.Warning;
+                            result.AddMessage($"{typeof(worldInstancedMeshNode)} at node data index {nodeDataIndex}, transform index {appliedIndex} is out of range, no transforms will be applied");
+                            transforms = [];
+                            break;
+                        }
+                        var rt = wtb.Transforms[appliedIndex];
+                        transforms[i] = new VSTransform
+                        {
+                            Position = rt.Transform.Position.ToSDXV3(),
+                            Rotation = rt.Transform.Orientation.ToSDXQ(),
+                            Scale = rt.Scale.ToSDXV3()
+                        };
+                    }
+                    break;
+                case V2310.worldInstancedMeshNode instancedNode:
+                    transforms = new VSTransform[instancedNode.WorldTransformsBuffer.NumElements];
+                    var transformsInstancedBuffer = instancedNode.WorldTransformsBuffer.SharedDataBuffer.Chunk.Buffer.Data as V2310.WorldTransformsBuffer;
+                    int transformsInstancedIndex = 0;
+                    var instStart = (int)(uint)instancedNode.WorldTransformsBuffer.StartIndex;
+                    var instCount = (int)(uint)instancedNode.WorldTransformsBuffer.NumElements;
+                    for (var ii = 0; ii < instCount; ii++)
+                    {
+                        var transform = transformsInstancedBuffer.Transforms[instStart + ii];
                         transforms[transformsInstancedIndex] = new VSTransform()
                         {
                             Position = transform.Translation.ToSDXV3(),
@@ -213,35 +554,38 @@ public class VSSectorParser : IVSSectorParser
                         transformsInstancedIndex++;
                     }
                     break;
-                case worldInstancedDestructibleMeshNode instancedDestructibleNode:
-                    try
+                case V2310.worldInstancedDestructibleMeshNode instancedDestructibleNode:
+                    var sharedTransforms = (CookedInstanceTransformsBuffer)instancedDestructibleNode.CookedInstanceTransforms.SharedDataBuffer.Chunk!.Buffer.Data!;
+                    transforms = new VSTransform[instancedDestructibleNode.CookedInstanceTransforms.NumElements];
+                    for (var i = 0; i < instancedDestructibleNode.CookedInstanceTransforms.NumElements; i++)
                     {
-                        transforms =
-                            new VSTransform[instancedDestructibleNode.CookedInstanceTransforms.NumElements];
-                        var transformsInstancedDestructibleBuffer =
-                            instancedDestructibleNode.CookedInstanceTransforms.SharedDataBuffer.Chunk.Buffer.Data as
-                                CookedInstanceTransformsBuffer;
-                        int transformsInstancedDestructibleIndex = 0;
-                        foreach (var transform in transformsInstancedDestructibleBuffer.Transforms.ToArray()
-                                     .AsSpan((int)(uint)instancedDestructibleNode.CookedInstanceTransforms.StartIndex,
-                                         (int)(uint)instancedDestructibleNode.CookedInstanceTransforms.NumElements))
+                        var transform = sharedTransforms.Transforms[(int)(instancedDestructibleNode.CookedInstanceTransforms.StartIndex + i)];
+                        transforms[i] = new VSTransform
                         {
-                            transforms[transformsInstancedDestructibleIndex] = new VSTransform()
-                            {
-                                Position = transform.Position.ToSDXV3() +
-                                           nodeDataEntry.Position.ToSDXV3(),
-                                Rotation = transform.Orientation.ToSDXQ() *
-                                           nodeDataEntry.Orientation.ToSDXQ(),
-                                Scale = nodeDataEntry.Scale.ToSDXV3()
-                            };
-                            transformsInstancedDestructibleIndex++;
-                        }
+                            Position = transform.Position.ToSDXV3() +
+                                       nodeDataEntry.Transform.Position.ToSDXV3(),
+                            Rotation = transform.Orientation.ToSDXQ() *
+                                       nodeDataEntry.Transform.Orientation.ToSDXQ(),
+                            Scale = nodeDataEntry.Scale.ToSDXV3()
+                        };
                     }
-                    catch (Exception ex)
+
+                    break;
+                case worldInstancedDestructibleMeshNode instancedDestructibleNode:
+                    transforms = new VSTransform[instancedDestructibleNode.InstanceTransforms.Count];
+                    for (var i = 0; i < instancedDestructibleNode.InstanceTransforms.Count; i++)
                     {
-                        warnings.Add($"Failed to process worldInstancedDestructibleMeshNode with error: {ex}");
-                        goto DefaultLabel;
+                        var transform = instancedDestructibleNode.InstanceTransforms[i];
+                        transforms[i] = new VSTransform
+                        {
+                            Position = transform.Position.ToSDXV3() +
+                                       nodeDataEntry.Transform.Position.ToSDXV3(),
+                            Rotation = transform.Orientation.ToSDXQ() *
+                                       nodeDataEntry.Transform.Orientation.ToSDXQ(),
+                            Scale = nodeDataEntry.Scale.ToSDXV3()
+                        };
                     }
+
                     break;
                 case worldFoliageNode instancedFoliageNode:
                     transforms = new VSTransform[instancedFoliageNode.PopulationSpanInfo.StancesCount];
@@ -287,22 +631,23 @@ public class VSSectorParser : IVSSectorParser
                     }
                     
                     int foliageTransformIndex = 0;
-                    foreach (var transform in fb.Populations.ToArray()
-                                 .AsSpan((int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesBegin,
-                                     (int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesCount))
+                    var folStart = (int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesBegin;
+                    var folCount = (int)(uint)instancedFoliageNode.PopulationSpanInfo.StancesCount;
+                    for (var fi = 0; fi < folCount; fi++)
                     {
+                        var transform = fb.Populations[folStart + fi];
                         transforms[foliageTransformIndex] = new VSTransform()
                         {
                             Position = transform.Position.ToSDXV3() +
-                                       nodeDataEntry.Position.ToSDXV3(),
+                                       nodeDataEntry.Transform.Position.ToSDXV3(),
                             Rotation = new Quaternion(transform.Rotation.X, transform.Rotation.Y,
                                 transform.Rotation.Z, transform.Rotation.W),
                             Scale = new Vector3(transform.Scale, transform.Scale, transform.Scale)
                         };
                         foliageTransformIndex++;
                     }
-                    nodeBoundingBox = new BoundingBox(instancedFoliageNode.FoliageLocalBounds.Min.ToSDXV3() + nodeDataEntry.Position.ToSDXV3(),
-                        instancedFoliageNode.FoliageLocalBounds.Max.ToSDXV3() + nodeDataEntry.Position.ToSDXV3());
+                    nodeBoundingBox = new BoundingBox(instancedFoliageNode.FoliageLocalBounds.Min.ToSDXV3() + nodeDataEntry.Transform.Position.ToSDXV3(),
+                        instancedFoliageNode.FoliageLocalBounds.Max.ToSDXV3() + nodeDataEntry.Transform.Position.ToSDXV3());
                     break;
                 case worldInstancedOccluderNode instancedOccluderNode:
                     transforms = new VSTransform[instancedOccluderNode.Buffer.Count];
@@ -346,19 +691,20 @@ public class VSSectorParser : IVSSectorParser
                         transforms = new VSTransform[1];
                         transforms[0] = new VSTransform()
                         {
-                            Position = nodeDataEntry.Position.ToSDXV3(),
-                            Rotation = nodeDataEntry.Orientation.ToSDXQ(),
+                            Position = nodeDataEntry.Transform.Position.ToSDXV3(),
+                            Rotation = nodeDataEntry.Transform.Orientation.ToSDXQ(),
                             Scale = nodeDataEntry.Scale.ToSDXV3()
                         };
                     }
                     break;
             }
-
+            
             nodeDataOut[nodeDataIndex] = new VSNodeData()
             {
-                NodeIndex = nodeDataEntry.NodeIndex,
+                NodeIndex = (int)(uint)nodeDataEntry.NodeIdx,
                 Transforms = transforms,
-                AABB = nodeBoundingBox
+                AABB = nodeBoundingBox,
+                InnerNodeIndex = nodeDataEntry is worldCompiledNodeInstanceSetupInfo v68SetupInfo ? (int)(uint)v68SetupInfo.InstanceIndex : -1
             };
             nodeDataIndex++;
         }
@@ -373,5 +719,30 @@ public class VSSectorParser : IVSSectorParser
             result.AddMessage(string.Join(Environment.NewLine, warnings));
         
         return result;
+    }
+
+    private static VSCollisionShape VSCollisionShapeFromCollisionSourceKey(PhysicsGeometryBaseData data)
+    {
+        switch (data)
+        {
+            case IPhysicsGeometrySizeData sizeData:
+                VSCollisionShape sizeShape = data switch
+                {
+                    PhysicsGeometryBoxData => new VSCollisionBoxShape(),
+                    PhysicsGeometryCapsuleData => new VSCollisionCapsuleShape(),
+                    PhysicsGeometrySphereData => new VSCollisionSphereShape(),
+                    _ => throw new ArgumentOutOfRangeException(nameof(data))
+                };
+                sizeShape.Transform.Scale = sizeData.Size.ToSDXV3();
+                return sizeShape;
+            case IPhysicsGeometryHashData hashData:
+                var meshShape = new VSCollisionMeshShape
+                {
+                    Hash = hashData.Hash
+                };
+                return meshShape;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(data));
+        }
     }
 }

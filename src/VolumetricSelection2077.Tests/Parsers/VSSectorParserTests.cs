@@ -18,6 +18,7 @@ using WQuaternion = WolvenKit.RED4.Types.Quaternion;
 using worldNodeData = WolvenKit.RED4.Archive.Buffer.worldNodeData;
 using Result = VolumetricSelection2077.Core.Models.Result;
 using WEnums = WolvenKit.RED4.Types.Enums;
+using V2310 = WolvenKit.RED4.Types.Legacy.V2310;
 
 namespace VolumetricSelection2077.Tests.Parsers;
 
@@ -67,8 +68,11 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithEmbeddedMesh_ParsesAndWritesToCache()
     {
-        var sector = new worldStreamingSector();
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cmesh = new CMesh
         {
@@ -100,8 +104,11 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithEmbeddedMesh_CacheWriteFailure_ProducesWarning()
     {
-        var sector = new worldStreamingSector();
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cmesh = new CMesh
         {
@@ -133,7 +140,10 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_WithValidSector_ParsesMeshNodesAndDefaultNodeData()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         var meshNode = new worldMeshNode
         {
             Mesh = new CResourceAsyncReference<CMesh>("base\\worlds\\test.mesh"),
@@ -141,13 +151,16 @@ public class VSSectorParserTests
         };
         sector.Nodes.Add(new CHandle<worldNode>(meshNode));
 
-        var nodeDataArray = new TestNodeDataArray
+        var nodeDataArray = new worldNodeDataBuffer()
         {
-            new worldNodeData
+            new worldCompiledNodeInstanceSetupInfo()
             {
-                NodeIndex = 0,
-                Position = new WVector4 { X = 10f, Y = 20f, Z = 30f, W = 1f },
-                Orientation = new WolvenKit.RED4.Types.Quaternion { I = 0, J = 0, K = 0, R = 1 },
+                NodeIdx = 0,
+                Transform =
+                {
+                    Position = new WVector4 { X = 10f, Y = 20f, Z = 30f, W = 1f },
+                    Orientation = new WolvenKit.RED4.Types.Quaternion { I = 0, J = 0, K = 0, R = 1 },
+                },
                 Scale = new WolvenKit.RED4.Types.Vector3 { X = 1, Y = 1, Z = 1 }
             }
         };
@@ -161,7 +174,7 @@ public class VSSectorParserTests
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
-        var parsedNode = Assert.Single(result.Data.Nodes);
+        var parsedNode = Assert.IsType<VSResourceNode>(Assert.Single(result.Data.Nodes));
         Assert.Equal("base\\worlds\\test.mesh", parsedNode.ResourcePath);
         Assert.Equal("mesh_test_node", parsedNode.DebugName);
         Assert.Equal("worldMeshNode", parsedNode.Type);
@@ -175,8 +188,11 @@ public class VSSectorParserTests
     [Fact]
     public void ParseFromCR2W_ParsesVariousNodeTypes()
     {
-        var sector = new worldStreamingSector();
-        sector.Nodes.Add(new CHandle<worldNode>(new worldInstancedMeshNode { Mesh = new CResourceAsyncReference<CMesh>("base\\instanced.mesh") }));
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
+        sector.Nodes.Add(new CHandle<worldNode>(new V2310.worldInstancedMeshNode { Mesh = new CResourceAsyncReference<CMesh>("base\\instanced.mesh") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldInstancedOccluderNode { Mesh = new CResourceAsyncReference<CMesh>("base\\occluder.mesh") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldTerrainMeshNode { MeshRef = new CResourceAsyncReference<CMesh>("base\\terrain.mesh") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldBendedMeshNode { Mesh = new CResourceAsyncReference<CMesh>("base\\bended.mesh") }));
@@ -186,10 +202,9 @@ public class VSSectorParserTests
         sector.Nodes.Add(new CHandle<worldNode>(new worldStaticDecalNode { Material = new CResourceAsyncReference<IMaterial>("base\\decal.mt") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldEffectNode { Effect = new CResourceAsyncReference<worldEffect>("base\\effect.effect") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldStaticParticleNode { ParticleSystem = new CResourceAsyncReference<CParticleSystem>("base\\particle.particle") }));
-        sector.Nodes.Add(new CHandle<worldNode>(new worldPrefabNode { Prefab = new CResourceAsyncReference<worldPrefab>("base\\prefab.prefab") }));
         sector.Nodes.Add(new CHandle<worldNode>(new worldEntityNode { EntityTemplate = new CResourceAsyncReference<entEntityTemplate>("base\\entity.ent") }));
 
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cr2w = new CR2WFile();
         cr2w.RootChunk = sector;
@@ -198,25 +213,27 @@ public class VSSectorParserTests
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
-        Assert.Equal(12, result.Data.Nodes.Length);
-        Assert.Equal("base\\instanced.mesh", result.Data.Nodes[0].ResourcePath);
-        Assert.Equal("base\\occluder.mesh", result.Data.Nodes[1].ResourcePath);
-        Assert.Equal("base\\terrain.mesh", result.Data.Nodes[2].ResourcePath);
-        Assert.Equal("base\\bended.mesh", result.Data.Nodes[3].ResourcePath);
-        Assert.Equal("base\\destruction.mesh", result.Data.Nodes[4].ResourcePath);
-        Assert.Equal("base\\foliage.mesh", result.Data.Nodes[5].ResourcePath);
-        Assert.Equal("base\\static_occluder.mesh", result.Data.Nodes[6].ResourcePath);
-        Assert.Equal("base\\decal.mt", result.Data.Nodes[7].ResourcePath);
-        Assert.Equal("base\\effect.effect", result.Data.Nodes[8].ResourcePath);
-        Assert.Equal("base\\particle.particle", result.Data.Nodes[9].ResourcePath);
-        Assert.Equal("base\\prefab.prefab", result.Data.Nodes[10].ResourcePath);
-        Assert.Equal("base\\entity.ent", result.Data.Nodes[11].ResourcePath);
+        Assert.Equal(11, result.Data.Nodes.Length);
+        Assert.Equal("base\\instanced.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[0]).ResourcePath);
+        Assert.Equal("base\\occluder.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[1]).ResourcePath);
+        Assert.Equal("base\\terrain.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[2]).ResourcePath);
+        Assert.Equal("base\\bended.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[3]).ResourcePath);
+        Assert.Equal("base\\destruction.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[4]).ResourcePath);
+        Assert.Equal("base\\foliage.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[5]).ResourcePath);
+        Assert.Equal("base\\static_occluder.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[6]).ResourcePath);
+        Assert.Equal("base\\decal.mt", Assert.IsType<VSResourceNode>(result.Data.Nodes[7]).ResourcePath);
+        Assert.Equal("base\\effect.effect", Assert.IsType<VSResourceNode>(result.Data.Nodes[8]).ResourcePath);
+        Assert.Equal("base\\particle.particle", Assert.IsType<VSResourceNode>(result.Data.Nodes[9]).ResourcePath);
+        Assert.Equal("base\\entity.ent", Assert.IsType<VSResourceNode>(result.Data.Nodes[10]).ResourcePath);
     }
 
     [Fact]
     public void ParseFromCR2W_ParsesCollisionNodeWithActorsAndShapes()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         var collisionNode = new worldCollisionNode
         {
             SectorHash = 12345UL,
@@ -259,7 +276,7 @@ public class VSSectorParserTests
         collisionNode.CompiledData = CreateDataBuffer(collisionBuffer);
 
         sector.Nodes.Add(new CHandle<worldNode>(collisionNode));
-        sector.NodeData = CreateDataBuffer(new TestNodeDataArray());
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
 
         var cr2w = new CR2WFile();
         cr2w.RootChunk = sector;
@@ -268,24 +285,26 @@ public class VSSectorParserTests
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
-        var parsedNode = Assert.Single(result.Data.Nodes);
+        var parsedNode = Assert.IsType<VSCollisionNode>(Assert.Single(result.Data.Nodes));
         Assert.Equal(12345UL, parsedNode.SectorHash);
-        Assert.NotNull(parsedNode.Actors);
         var actor = Assert.Single(parsedNode.Actors);
         Assert.Equal(new Vector3(1, 2, 3), actor.Transform.Position);
         Assert.Equal(2, actor.Shapes.Length);
 
-        Assert.Equal(WEnums.physicsShapeType.Box, actor.Shapes[0].ShapeType);
-        Assert.Equal(new Vector3(2, 3, 4), actor.Shapes[0].Transform.Scale);
+        var parsedBoxShape = Assert.IsType<VSCollisionBoxShape>(actor.Shapes[0]);
+        Assert.Equal(new Vector3(2, 3, 4), parsedBoxShape.Transform.Scale);
 
-        Assert.Equal(WEnums.physicsShapeType.ConvexMesh, actor.Shapes[1].ShapeType);
-        Assert.Equal(999UL, actor.Shapes[1].Hash);
+        var parsedMeshShape = Assert.IsType<VSCollisionMeshShape>(actor.Shapes[1]);
+        Assert.Equal(999UL, parsedMeshShape.Hash);
     }
 
     [Fact]
     public void ParseFromCR2W_WithInstancedOccluderTransforms_DecomposesMatrixTransforms()
     {
-        var sector = new worldStreamingSector();
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
         var occluderNode = new worldInstancedOccluderNode
         {
             Mesh = new CResourceAsyncReference<CMesh>("base\\occluder.mesh"),
@@ -303,13 +322,16 @@ public class VSSectorParserTests
 
         sector.Nodes.Add(new CHandle<worldNode>(occluderNode));
 
-        var nodeDataArray = new TestNodeDataArray
+        var nodeDataArray = new worldNodeDataBuffer()
         {
-            new worldNodeData
+            new worldCompiledNodeInstanceSetupInfo()
             {
-                NodeIndex = 0,
-                Position = new WVector4(),
-                Orientation = new WolvenKit.RED4.Types.Quaternion { R = 1 },
+                NodeIdx = 0,
+                Transform =
+                {
+                    Position = new WVector4(),
+                    Orientation = new WolvenKit.RED4.Types.Quaternion { R = 1 },
+                },
                 Scale = new WolvenKit.RED4.Types.Vector3 { X = 1, Y = 1, Z = 1 }
             }
         };
@@ -326,5 +348,23 @@ public class VSSectorParserTests
         var nodeData = Assert.Single(result.Data.NodeData);
         var transform = Assert.Single(nodeData.Transforms);
         Assert.Equal(new Vector3(10, 20, 30), transform.Position);
+    }
+
+    [Theory]
+    [InlineData(68, true)]
+    [InlineData(62, true)]
+    [InlineData(14, false)]
+    public void ParseOnlySupportedVersions(int sectorVersion, bool shouldParse)
+    {
+        var result = CreateParser().ParseFromCR2W(new CR2WFile
+        {
+            RootChunk = new worldStreamingSector
+            {
+                Version = sectorVersion,
+                NodeData = CreateDataBuffer(new worldNodeDataBuffer())
+            }
+        });
+
+        Assert.Equal(shouldParse, result.Status == ResultStatus.Ok);
     }
 }

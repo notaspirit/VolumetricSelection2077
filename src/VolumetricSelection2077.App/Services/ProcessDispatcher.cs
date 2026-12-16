@@ -74,7 +74,7 @@ public class ProcessDispatcher
         try
         {
             var validationResult = _validationService.ValidateInput(_settings.Data.GameDirectory, _settings.Data.OutputFilename);
-            if (!await EvaluateInputValidation(validationResult, progressService))
+            if (!await EvaluateInputValidation(validationResult, progressService, customRemovalFile != null))
             {
                 result.Status = ResultStatus.Error;
                 result.AddMessage("Invalid inputs, see log for details");
@@ -177,7 +177,7 @@ public class ProcessDispatcher
         }
         
         var nodeCount = queryResult.Data.Streaming.Sectors.Select(s => s.NodeDeletions.Count).Sum();
-        var actorCount = queryResult.Data.Streaming.Sectors.SelectMany(s => s.NodeDeletions).Sum(n => n.ActorDeletions.Count);
+        var actorCount = queryResult.Data.Streaming.Sectors.SelectMany(s => s.NodeDeletions).Sum(n => n.ActorDeletions?.Count ?? 0);
         Logger.Info($"Found {nodeCount} node deletions and {actorCount} actor deletions across {queryResult.Data.Streaming.Sectors.Count} sectors");
         
         var postProcessRes = _postProcessingService.Run(queryResult.Data);
@@ -240,7 +240,7 @@ public class ProcessDispatcher
     /// <param name="vr"></param>
     /// <param name="parentProgress"></param>
     /// <returns>true if all are valid, false if at least one is invalid</returns>
-    private async Task<bool> EvaluateInputValidation(Enums.InputValidationResult vr, IProgressService? parentProgress = null)
+    private async Task<bool> EvaluateInputValidation(Enums.InputValidationResult vr, IProgressService? parentProgress = null, bool hasRemovalFileOverride = false)
     {
         int invalidCount = 0;
         bool invalidRegex = false;
@@ -271,7 +271,7 @@ public class ProcessDispatcher
             }
         }
 
-        if (vr.SelectionFileExists)
+        if (hasRemovalFileOverride || vr.SelectionFileExists)
             Logger.Success("Selection File           : OK");
         else
         {

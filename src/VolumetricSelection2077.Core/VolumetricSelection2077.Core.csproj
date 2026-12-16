@@ -12,9 +12,12 @@
       <PackageReference Include="MessagePack" Version="3.1.7" />
       <PackageReference Include="Newtonsoft.Json.Schema" Version="4.0.1" />
       <PackageReference Include="PeNet" Version="5.1.0" />
-      <PackageReference Include="WolvenKit.Common" Version="8.16.1" />
       <PackageReference Include="WolvenKit.Modkit" Version="8.16.1" />
       <PackageReference Include="XXHash3.NET" Version="2.1.0" />
+      <ProjectReference Include="..\..\Dependencies\WolvenKit\WolvenKit.Core\WolvenKit.Core.csproj" />
+      <ProjectReference Include="..\..\Dependencies\WolvenKit\WolvenKit.Common\WolvenKit.Common.csproj" />
+      <ProjectReference Include="..\..\Dependencies\WolvenKit\WolvenKit.ModKit\WolvenKit.ModKit.csproj" />
+      <ProjectReference Include="..\..\Dependencies\WolvenKit\WolvenKit.RED4\WolvenKit.RED4.csproj" />
     </ItemGroup>
 
 </Project>

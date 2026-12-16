@@ -35,8 +35,8 @@ public class AxlRemovalNodeDeletion
     public int Index { get; set; }
     
     [JsonProperty("actorDeletions")] 
-    public List<int> ActorDeletions { get; set; } = [];
+    public List<int>? ActorDeletions { get; set; }
     
     [JsonProperty("expectedActors")]
-    public int ExpectedActors { get; set; }
+    public int? ExpectedActors { get; set; }
 }

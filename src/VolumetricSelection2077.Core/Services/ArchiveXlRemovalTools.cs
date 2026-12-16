@@ -124,7 +124,7 @@ public static class ArchiveXlRemovalTools
             case AxlRemovalFormat.Json:
                 try
                 {
-                    result.Data = JsonConvert.SerializeObject(removalFile, JsonSerializerPresets.WorldBuilder);
+                    result.Data = JsonConvert.SerializeObject(removalFile, JsonSerializerPresets.Default);
                 }
                 catch(Exception ex)
                 {

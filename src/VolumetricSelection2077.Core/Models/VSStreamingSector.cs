@@ -8,7 +8,7 @@ namespace VolumetricSelection2077.Core.Models
     public class VSSector
     {
         [Key(0)]
-        public required VSNode[] Nodes { get; set; }
+        public required IVSNode[] Nodes { get; set; }
     
         [Key(1)]
         public required VSNodeData[] NodeData { get; set; }
@@ -17,14 +17,13 @@ namespace VolumetricSelection2077.Core.Models
     [MessagePackObject]
     public class VSTransform
     {
-        [Key(0)]
-        public Vector3 Position { get; set; }
-    
-        [Key(1)]
-        public Quaternion Rotation { get; set; }
-    
-        [Key(2)]
-        public Vector3 Scale { get; set; }
+        [Key(0)] 
+        public Vector3 Position { get; set; } = new(0);
+
+        [Key(1)] 
+        public Quaternion Rotation { get; set; } = Quaternion.Identity;
+
+        [Key(2)] public Vector3 Scale { get; set; } = new(1);
     }
 
     [MessagePackObject]
@@ -37,28 +36,90 @@ namespace VolumetricSelection2077.Core.Models
         public int NodeIndex { get; set; }
         
         [Key(2)]
+        public int InnerNodeIndex { get; set; }
+        
+        [Key(3)]
         public BoundingBox? AABB { get; set; }
+    }
+    
+    [Union(0, typeof(VSInnerCollisionNode))]
+    [Union(1, typeof(VSInnerResourceNode))]
+    public interface IVSInnterNode { }
+    public interface IVSCollisionNode
+    {
+        ulong SectorHash { get; set; }
+        VSCollisionActor[] Actors { get; set; }
+    }
+
+    public interface IVSResourceNode
+    {
+        string ResourcePath { get; set; }
+    }
+    
+    [Union(0, typeof(VSNode))]
+    [Union(1, typeof(VSCollisionNode))]
+    [Union(2, typeof(VSResourceNode))]
+    [Union(3, typeof(VSCookedNode))]
+    public interface IVSNode
+    {
+        string Type { get; set; }
+        string DebugName { get; set; }
+    }
+    
+    [Union(0, typeof(VSCollisionNode))]
+    [Union(1, typeof(VSResourceNode))]
+    [Union(2, typeof(VSCookedNode))]
+    [MessagePackObject]
+    public class VSNode : IVSNode
+    {
+        [Key(0)] 
+        public string Type { get; set; } = "worldNode";
+    
+        [Key(1)]
+        public string DebugName { get; set; } = "";
     }
 
     [MessagePackObject]
-    public class VSNode
+    public class VSCookedNode : VSNode
     {
-        [Key(0)]
-        public string Type { get; set; }
+        [Key(10)]
+        public IVSInnterNode[] InnerNodes { get; set; }
+    }
     
-        [Key(1)]
-        public string? ResourcePath { get; set; }
-    
-        [Key(2)]
-        public VSCollisionActor[]? Actors { get; set; }
-    
-        [Key(3)]
-        public ulong? SectorHash { get; set; }
-    
-        [Key(4)]
-        public string? DebugName { get; set; }
+    [MessagePackObject]
+    public class VSCollisionNode : VSNode, IVSCollisionNode
+    {
+        [Key(10)]
+        public ulong SectorHash { get; set; }
+
+        [Key(11)] 
+        public VSCollisionActor[] Actors { get; set; } = [];
     }
 
+    [MessagePackObject]
+    public class VSResourceNode : VSNode, IVSResourceNode
+    {
+        [Key(100)] 
+        public string ResourcePath { get; set; } = "";
+    }
+
+    [MessagePackObject]
+    public class VSInnerResourceNode : IVSInnterNode, IVSResourceNode
+    {
+        [Key(0)]
+        public string ResourcePath { get; set; } = "";
+    }
+    
+    [MessagePackObject]
+    public class VSInnerCollisionNode : IVSInnterNode, IVSCollisionNode
+    {
+        [Key(10)]
+        public ulong SectorHash { get; set; }
+
+        [Key(11)] 
+        public VSCollisionActor[] Actors { get; set; } = [];
+    }
+    
     [MessagePackObject]
     public class VSCollisionActor
     {
@@ -66,20 +127,43 @@ namespace VolumetricSelection2077.Core.Models
         public required VSTransform Transform { get; set; }
     
         [Key(1)]
-        public VSActorShape[] Shapes { get; set; }
+        public VSCollisionShape[] Shapes { get; set; }
+    }
+
+    [Union(0, typeof(VSCollisionBoxShape))]
+    [Union(1, typeof(VSCollisionCapsuleShape))]
+    [Union(2, typeof(VSCollisionSphereShape))]
+    [Union(3, typeof(VSCollisionMeshShape))]
+    [MessagePackObject]
+    public abstract class VSCollisionShape
+    {
+        [Key(0)] 
+        public VSTransform Transform { get; set; } = new();
     }
 
     [MessagePackObject]
-    public class VSActorShape
+    public class VSCollisionMeshShape : VSCollisionShape
     {
-        [Key(0)]
-        public required VSTransform Transform { get; set; }
+        [Key(10)]
+        public ulong Hash { get; set; }
+    }
     
-        [Key(1)]
-        public ulong? Hash { get; set; }
-    
-        [Key(2)]
-        public WEnums.physicsShapeType ShapeType { get; set; }
+    [MessagePackObject]
+    public class VSCollisionBoxShape : VSCollisionShape
+    {
+
     }
 
+    [MessagePackObject]
+    public class VSCollisionCapsuleShape : VSCollisionShape
+    {
+
+    }
+    
+    [MessagePackObject]
+    public class VSCollisionSphereShape : VSCollisionShape
+    {
+
+    }
+    
 }
