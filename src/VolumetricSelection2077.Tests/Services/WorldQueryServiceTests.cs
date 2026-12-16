@@ -227,7 +227,7 @@ public class WorldQueryServiceTests
         var deletion = Assert.Single(result.Data.NodeDeletions);
         Assert.Equal(0, deletion.Index);
         Assert.Equal(node.Type, deletion.Type);
-        Assert.Empty(deletion.ActorDeletions);
+        Assert.Null(deletion.ActorDeletions);
     }
 
     [Fact]
@@ -347,7 +347,7 @@ public class WorldQueryServiceTests
         Assert.NotNull(result.Data);
         var deletion = Assert.Single(result.Data.NodeDeletions);
         Assert.Equal(0, deletion.Index);
-        Assert.Empty(deletion.ActorDeletions);
+        Assert.Null(deletion.ActorDeletions);
     }
 
     [Fact]

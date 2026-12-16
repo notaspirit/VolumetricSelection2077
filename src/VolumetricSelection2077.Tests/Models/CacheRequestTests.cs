@@ -53,7 +53,7 @@ public class CacheRequestTests
             Index = 3
         };
 
-        Assert.Empty(deletion.ActorDeletions);
-        Assert.Equal(0, deletion.ExpectedActors);
+        Assert.Null(deletion.ActorDeletions);
+        Assert.Null(deletion.ExpectedActors);
     }
 }
