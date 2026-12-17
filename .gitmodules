@@ -1,0 +1,3 @@
+[submodule "Dependencies/WolvenKit"]
+	path = Dependencies/WolvenKit
+	url = https://github.com/WolvenKit/WolvenKit

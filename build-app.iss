@@ -33,7 +33,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=build\{#MyAppVersion}
 OutputBaseFilename=VS2077-installer-{#MyAppVersion}
-SetupIconFile=src\CSharp App\assets\redCube.ico
+SetupIconFile=src\VolumetricSelection2077.App\assets\redCube.ico
 SolidCompression=yes
 WizardStyle=modern
 
