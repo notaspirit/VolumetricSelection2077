@@ -191,7 +191,7 @@ public class UpdateService
 
         if (OperatingSystem.IsWindows())
         {
-            var exePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "VolumetricSelection2077.App.exe");
+            var exePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "VolumetricSelection2077.exe");
             var scriptPath = Path.Combine(rootTempPath, "update.ps1");
             var vbsScriptPath = Path.Combine(rootTempPath, "update.vbs");
             File.WriteAllText(scriptPath, $@"

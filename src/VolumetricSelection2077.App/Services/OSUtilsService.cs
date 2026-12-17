@@ -25,7 +25,7 @@ public class OsUtilsService
     {
         if (OperatingSystem.IsWindows())
         {
-            Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "VolumetricSelection2077.App.exe")));
+            Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "VolumetricSelection2077.exe")));
         }
         else if (OperatingSystem.IsLinux())
         {

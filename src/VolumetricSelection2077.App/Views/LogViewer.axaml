@@ -97,7 +97,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <SelectableTextBlock
-                            FontFamily="avares://VolumetricSelection2077.App/assets/JetBrainsMono-VariableFont_wght.ttf#JetBrains Mono"
+                            FontFamily="avares://VolumetricSelection2077/assets/JetBrainsMono-VariableFont_wght.ttf#JetBrains Mono"
                             FontWeight="{OnPlatform Default=Regular,
                                                     Windows=DemiBold,
                                                     Linux=Regular}"
