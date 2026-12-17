@@ -45,8 +45,8 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <Version>1000.1.1</Version>
-    <FileVersion>1000.1.1</FileVersion>
-    <InformationalVersion>1000.1.1</InformationalVersion>
+    <Version>1001.0.0</Version>
+    <FileVersion>1001.0.0</FileVersion>
+    <InformationalVersion>1001.0.0</InformationalVersion>
   </PropertyGroup>
 </Project>
