@@ -9,11 +9,13 @@ public class CacheServiceTests : IAsyncLifetime
 {
     private const string GameVersion = "test-version";
     private string _cacheDirectory = null!;
+    private readonly List<string> _cacheDirectories = [];
     private CacheService _cacheService = null!;
 
     public Task InitializeAsync()
     {
         _cacheDirectory = Path.Combine(Path.GetTempPath(), "vs2077-tests", "cache", Guid.NewGuid().ToString("N"));
+        _cacheDirectories.Add(_cacheDirectory);
         _cacheService = new CacheService(_cacheDirectory, GameVersion);
         return Task.CompletedTask;
     }
@@ -21,8 +23,11 @@ public class CacheServiceTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _cacheService.Dispose();
-        if (Directory.Exists(_cacheDirectory))
-            Directory.Delete(_cacheDirectory, true);
+        foreach (var cacheDirectory in _cacheDirectories)
+        {
+            if (Directory.Exists(cacheDirectory))
+                Directory.Delete(cacheDirectory, true);
+        }
     }
 
     [Fact]
@@ -35,12 +40,25 @@ public class CacheServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Initialize_WhenAlreadyInitialized_ReturnsOk()
+    public void Initialize_WhenAlreadyInitialized_ReinitializesEnvironment()
     {
+        var newCacheDirectory = Path.Combine(Path.GetTempPath(), "vs2077-tests", "cache", Guid.NewGuid().ToString("N"));
+        _cacheDirectories.Add(newCacheDirectory);
+        _cacheService.WriteSingleEntry(new WriteCacheRequest("original", [1]));
+
+        var switchResult = _cacheService.Initialize(newCacheDirectory);
+        var originalEntry = _cacheService.GetEntry(new ReadCacheRequest("original"));
+
+        Assert.Equal(ResultStatus.Ok, switchResult.Status);
+        Assert.True(Directory.Exists(newCacheDirectory));
+        Assert.Null(originalEntry.Data);
+        _cacheService.WriteSingleEntry(new WriteCacheRequest("destination", [2]));
+
         var result = _cacheService.Initialize();
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.True(_cacheService.IsInitialized);
+        Assert.NotNull(_cacheService.GetEntry(new ReadCacheRequest("destination")).Data);
     }
 
     [Fact]
@@ -267,10 +285,29 @@ public class CacheServiceTests : IAsyncLifetime
     {
         var nonExistentPath = Path.Combine(Path.GetTempPath(), "vs2077-tests", "non-existent-" + Guid.NewGuid().ToString("N"));
         var newPath = Path.Combine(Path.GetTempPath(), "vs2077-tests", "new-" + Guid.NewGuid().ToString("N"));
+        _cacheDirectories.Add(newPath);
 
         var result = _cacheService.Move(nonExistentPath, newPath);
 
         Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.True(_cacheService.IsInitialized);
+        Assert.True(Directory.Exists(newPath));
+    }
+
+    [Fact]
+    public void Move_ExistingCache_ReinitializesAtDestination()
+    {
+        var newPath = Path.Combine(Path.GetTempPath(), "vs2077-tests", "moved-" + Guid.NewGuid().ToString("N"));
+        _cacheDirectories.Add(newPath);
+        _cacheService.WriteSingleEntry(new WriteCacheRequest("moved", [1, 2, 3]));
+
+        var result = _cacheService.Move(_cacheDirectory, newPath);
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.True(_cacheService.IsInitialized);
+        Assert.False(Directory.Exists(_cacheDirectory));
+        Assert.True(Directory.Exists(newPath));
+        Assert.Equal(new byte[] { 1, 2, 3 }, _cacheService.GetEntry(new ReadCacheRequest("moved")).Data);
     }
 
     [Fact]

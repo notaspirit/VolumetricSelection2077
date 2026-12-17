@@ -17,7 +17,7 @@ public interface ICacheService
 
     Result LastWriteResult { get; }
 
-    Result Initialize();
+    Result Initialize(string? cacheDirectory = null);
 
     Task<Result> Dispose();
 

@@ -134,8 +134,11 @@ namespace VolumetricSelection2077.App.Views
                 bool successMove = false;
                 try
                 {
-                    successMove = !_moveCache || _cacheService.Move(_settingsViewModel.PersistentCache.InitialCachePath,
-                        _settingsViewModel.Settings.Data.CacheDirectory).Status != ResultStatus.Error;
+                    var cachePath = _settingsViewModel.Settings.Data.CacheDirectory;
+                    var result = _moveCache
+                        ? _cacheService.Move(_settingsViewModel.PersistentCache.InitialCachePath, cachePath)
+                        : _cacheService.Initialize(cachePath);
+                    successMove = result.Status != ResultStatus.Error;
                 }
                 catch (Exception ex)
                 {
@@ -150,14 +153,13 @@ namespace VolumetricSelection2077.App.Views
                 {
                     _settingsViewModel.Settings.Data.CacheDirectory = _settingsViewModel.PersistentCache.InitialCachePath;
                     _settingsViewModel.Settings.SaveSettings();
+                    if (!_cacheService.IsInitialized)
+                        _cacheService.Initialize(_settingsViewModel.PersistentCache.InitialCachePath);
                 }
-                
-                _cacheService.Dispose().Wait();
             }
             
             if (_settingsViewModel.PersistentCache.RequiresRestart)
                 OsUtilsService.RestartApp();
-            _cacheService.Initialize();
         }
 
     };

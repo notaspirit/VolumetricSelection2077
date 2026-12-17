@@ -68,13 +68,18 @@ public partial class CacheService : ICacheService
     /// Initializes the cache service.
     /// </summary>
     /// <returns>A result indicating whether initialization succeeded.</returns>
-    public Result Initialize()
+    public Result Initialize(string? cacheDirectory = null)
     {
         try
         {
-            Directory.CreateDirectory(_cacheDirectory);
+            var disposeResult = DisposeEnvironment();
+            if (disposeResult.Status == ResultStatus.Error)
+                return disposeResult;
 
-            if (_isInitialized) return new Result(ResultStatus.Ok);
+            if (cacheDirectory != null)
+                _cacheDirectory = cacheDirectory;
+
+            Directory.CreateDirectory(_cacheDirectory);
 
             _env = new LightningEnvironment(_cacheDirectory)
             {
@@ -96,7 +101,7 @@ public partial class CacheService : ICacheService
             var validationResult = ValidateCache();
             if (validationResult.Status == ResultStatus.Error)
             {
-                _env.Dispose();
+                DisposeEnvironment();
                 return validationResult;
             }
 
@@ -105,7 +110,7 @@ public partial class CacheService : ICacheService
                 var resetResult = ResetStaleCache();
                 if (resetResult.Status == ResultStatus.Error)
                 {
-                    _env.Dispose();
+                    DisposeEnvironment();
                     return resetResult;
                 }
 
@@ -118,14 +123,7 @@ public partial class CacheService : ICacheService
         }
         catch (Exception e)
         {
-            try
-            {
-                _env?.Dispose();
-            }
-            catch
-            {
-                // Ignore failures while cleaning up a partially initialized environment.
-            }
+            DisposeEnvironment();
 
             return new Result(ResultStatus.Error, $"Failed to initialize cache service: {e.Message}");
         }
@@ -172,26 +170,32 @@ public partial class CacheService : ICacheService
     /// <returns>A result indicating whether disposing succeeded.</returns>
     public Task<Result> Dispose()
     {
-        return Task.Run<Result>(() =>
+        return Task.Run(DisposeEnvironment);
+    }
+
+    private Result DisposeEnvironment()
+    {
+        try
         {
-            try
+            _isInitialized = false;
+            if (IsProcessing)
             {
-                if (!_isInitialized) return new Result(ResultStatus.Ok);
-                if (_env == null) return new Result(ResultStatus.Ok);
-                _isInitialized = false;
-                if (IsProcessing)
-                {
-                    IsProcessing = false;
-                    Task.Delay(BatchDelay * 10).Wait();
-                }
-                _env.Dispose();
-                return new Result(ResultStatus.Ok);
+                IsProcessing = false;
+                Task.Delay(BatchDelay * 10).Wait();
             }
-            catch (Exception e)
-            {
-                return new Result(ResultStatus.Error, $"Failed to dispose cache service: {e.Message}");
-            }
-        });
+
+            _env?.Dispose();
+            _env = null!;
+            _vanillaDatabase = null!;
+            _moddedDatabase = null!;
+            _vanillaBoundsDatabase = null!;
+            _moddedBoundsDatabase = null!;
+            return new Result(ResultStatus.Ok);
+        }
+        catch (Exception e)
+        {
+            return new Result(ResultStatus.Error, $"Failed to dispose cache service: {e.Message}");
+        }
     }
 
     /// <summary>
@@ -280,7 +284,13 @@ public partial class CacheService : ICacheService
             dstTxn.Commit();
             srcTxn.Commit();
 
-            _env.Dispose();
+            var disposeResult = DisposeEnvironment();
+            if (disposeResult.Status == ResultStatus.Error)
+            {
+                tempEnv.Dispose();
+                return disposeResult;
+            }
+
             tempEnv.Dispose();
 
             GC.Collect();
@@ -411,8 +421,7 @@ public partial class CacheService : ICacheService
 
             if (!fromExists)
             {
-                _cacheDirectory = toPath;
-                return new Result(ResultStatus.Ok);
+                return Initialize(toPath);
             }
 
             if (toExists)
@@ -422,16 +431,18 @@ public partial class CacheService : ICacheService
                 Directory.Delete(toPath, true);
             }
 
-            _isInitialized = false;
-
-            if (_env != null)
-                _env.Dispose();
+            var disposeResult = Dispose().GetAwaiter().GetResult();
+            if (disposeResult.Status == ResultStatus.Error)
+                return disposeResult;
 
             FileSystem.MoveDirectory(fromPath, toPath, UIOption.OnlyErrorDialogs);
-            return new Result(ResultStatus.Ok);
+            return Initialize(toPath);
         }
         catch (Exception ex)
         {
+            if (!_isInitialized && Directory.Exists(fromPath))
+                Initialize(fromPath);
+
             return new Result(ResultStatus.Error, $"Failed to move cache directory: {ex.Message}");
         }
     }
