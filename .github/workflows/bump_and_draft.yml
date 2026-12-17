@@ -103,7 +103,7 @@ jobs:
 
       - name: Download Inno Setup
         run: |
-          Invoke-WebRequest -Uri "https://jrsoftware.org/download.php/is.exe" -OutFile "inno-setup.exe"
+          Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile "inno-setup.exe"
           Start-Process -FilePath "inno-setup.exe" -ArgumentList "/VERYSILENT", "/DIR=C:\InnoSetup" -Wait
 
       - name: Ensure Build Directory Exists
