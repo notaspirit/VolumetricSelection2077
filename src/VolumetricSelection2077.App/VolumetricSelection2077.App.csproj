@@ -10,6 +10,7 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <ApplicationIcon>./assets/redCube.ico</ApplicationIcon>
+    <AssemblyName>VolumetricSelection2077</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
