@@ -99,13 +99,7 @@ public partial class CacheService : ICacheService
             var result = new Result(ResultStatus.Ok);
 
             var validationResult = ValidateCache();
-            if (validationResult.Status == ResultStatus.Error)
-            {
-                DisposeEnvironment();
-                return validationResult;
-            }
-
-            if (validationResult.Data != true)
+            if (validationResult.Status == ResultStatus.Error || !validationResult.Data)
             {
                 var resetResult = ResetStaleCache();
                 if (resetResult.Status == ResultStatus.Error)

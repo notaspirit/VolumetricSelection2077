@@ -54,6 +54,26 @@ public partial class MainWindow : Window
             Console.WriteLine(ex);
         }
         
+        var result = sp.GetRequiredService<ICacheService>().InitializationResult;
+        var message = string.IsNullOrWhiteSpace(result.Message)
+            ? "Cache initialization completed."
+            : $"Cache initialization: {result.Message}";
+
+        switch (result.Status)
+        {
+            case ResultStatus.Error:
+                Logger.Error(message);
+                break;
+            case ResultStatus.Warning:
+                Logger.Warning(message);
+                break;
+            case ResultStatus.Ok:
+            default:
+                Logger.Info(message);
+                break;
+        }
+                
+        
         Closed += OnMainWindowClosed;
         
         var progressBar = this.FindControl<ProgressBar>("ProgressBar");
