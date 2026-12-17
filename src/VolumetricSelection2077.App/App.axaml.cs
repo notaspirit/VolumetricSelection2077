@@ -75,7 +75,6 @@ public partial class App : Application
         
         hostBuilder.Services.AddTransient<TestCache>();
         hostBuilder.Services.AddTransient<TestCacheResizing>();
-        hostBuilder.Services.AddTransient<TestEulerQuatConversion>();
         hostBuilder.Services.AddTransient<TestGettingEmbeddedSectorFiles>();
         hostBuilder.Services.AddTransient<TestLoggerRefactor>();
         hostBuilder.Services.AddTransient<TestPathValidator>();

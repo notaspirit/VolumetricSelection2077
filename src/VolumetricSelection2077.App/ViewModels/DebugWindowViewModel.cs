@@ -21,7 +21,6 @@ public class DebugWindowViewModel
         {
             {nameof(TestCache), sp.GetRequiredService<TestCache>()},
             {nameof(TestCacheResizing), sp.GetRequiredService<TestCacheResizing>()},
-            {nameof(TestEulerQuatConversion), sp.GetRequiredService<TestEulerQuatConversion>()},
             {nameof(TestGettingEmbeddedSectorFiles), sp.GetRequiredService<TestGettingEmbeddedSectorFiles>()},
             {nameof(TestLoggerRefactor), sp.GetRequiredService<TestLoggerRefactor>()},
             {nameof(TestPathValidator), sp.GetRequiredService<TestPathValidator>()},
