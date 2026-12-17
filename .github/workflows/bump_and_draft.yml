@@ -101,10 +101,9 @@ jobs:
           dotnet publish -c Release -r linux-x64 --self-contained false -o ../../temp_publish_linux
         working-directory: "src/VolumetricSelection2077.App"
 
-      - name: Download Inno Setup
+      - name: Install Inno Setup
         run: |
-          Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile "inno-setup.exe"
-          Start-Process -FilePath "inno-setup.exe" -ArgumentList "/VERYSILENT", "/DIR=C:\InnoSetup" -Wait
+          winget install --id JRSoftware.InnoSetup.7 --exact --version 7.1.1 --source winget --silent --accept-package-agreements --accept-source-agreements
 
       - name: Ensure Build Directory Exists
         run: |
@@ -112,7 +111,15 @@ jobs:
 
       - name: Create Installer
         run: |
-          C:\InnoSetup\ISCC.exe "build-app.iss"
+          $compiler = @(
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $compiler) {
+            throw "Inno Setup 7 compiler (ISCC.exe) was not found."
+          }
+          & $compiler "build-app.iss"
 
       - name: Create Version Directory
         run: |
