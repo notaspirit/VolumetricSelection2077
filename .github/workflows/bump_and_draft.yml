@@ -7,7 +7,7 @@ on:
         description: "New version"
         required: true
       bump_cache:
-        description: "Bump Cache Version?"
+        description: "Increment the ICacheService cache version by 1?"
         required: true
         type: boolean
         default: false
@@ -32,10 +32,20 @@ jobs:
           sed -i "s|<InformationalVersion>.*</InformationalVersion>|<InformationalVersion>"$version"</InformationalVersion>|" "src/VolumetricSelection2077.App/VolumetricSelection2077.App.csproj"
 
       - name: Bump Cache Version
+        if: ${{ inputs.bump_cache }}
         run: |
-          if [ ${{ github.event.inputs.bump_cache }} = true ]; then
-            sed -i "s|public string MinimumCacheVersion { get; } = \".*\";|public string MinimumCacheVersion { get; } = \"${{ github.event.inputs.new_version }}\";|" "src/VolumetricSelection2077.App/Services/SettingsService.cs"
+          cache_file="src/VolumetricSelection2077.Core/Services/ICacheService.cs"
+          current_cache_version=$(sed -nE 's/^[[:space:]]*public const uint CurrentCacheVersion = ([0-9]+);$/\1/p' "$cache_file")
+          if [[ -z "$current_cache_version" ]]; then
+            echo "Could not find CurrentCacheVersion in $cache_file" >&2
+            exit 1
           fi
+          next_cache_version=$((current_cache_version + 1))
+          if (( next_cache_version > 4294967295 )); then
+            echo "CurrentCacheVersion exceeds the maximum uint value" >&2
+            exit 1
+          fi
+          sed -i -E "s/(public const uint CurrentCacheVersion = )[0-9]+;/\1${next_cache_version};/" "$cache_file"
 
       - name: Bump CET Mod
         run: |
@@ -69,7 +79,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v3
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Update ISS Version
         run: |
@@ -82,13 +92,13 @@ jobs:
         run: |
           dotnet clean
           dotnet publish -c Release -r win-x64 --self-contained false -o ../../temp_publish_win
-        working-directory: "src/CSharp App"
+        working-directory: "src/VolumetricSelection2077.App"
         
       - name: Clean and Publish C# App for Linux
         run: |
           dotnet clean
           dotnet publish -c Release -r linux-x64 --self-contained false -o ../../temp_publish_linux
-        working-directory: "src/CSharp App"
+        working-directory: "src/VolumetricSelection2077.App"
 
       - name: Download Inno Setup
         run: |
