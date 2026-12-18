@@ -28,7 +28,7 @@ public partial class CacheService : ICacheService
     private static readonly int BatchDelay = 1;
     private static readonly int MaxReaders = 512;
     private static readonly long MapSize = Gb * 100;
-    private static readonly ulong EstimatedBoundsEntrySizeInBytes = 116;
+    private static readonly ulong SectorInfoSizeInBytes = 40;
     static ConcurrentQueue<WriteCacheRequest> _requestWriteQueue = new();
 
     private readonly object _lock = new object();
@@ -484,8 +484,8 @@ public partial class CacheService : ICacheService
             var vbdbStats = _vanillaBoundsDatabase.DatabaseStats;
             var mdbdbStats = _moddedBoundsDatabase.DatabaseStats;
 
-            ulong estVanillaBoundsSize = (ulong)vbdbStats.Entries * EstimatedBoundsEntrySizeInBytes;
-            ulong estModdedBoundsSize = (ulong)mdbdbStats.Entries * EstimatedBoundsEntrySizeInBytes;
+            ulong estVanillaBoundsSize = (ulong)vbdbStats.Entries * SectorInfoSizeInBytes;
+            ulong estModdedBoundsSize = (ulong)mdbdbStats.Entries * SectorInfoSizeInBytes;
 
             var totalSizeWithoutBounds = totalSize - (estVanillaBoundsSize + estModdedBoundsSize);
             long totalEntries = vdbStats.Entries + mdbStats.Entries;
