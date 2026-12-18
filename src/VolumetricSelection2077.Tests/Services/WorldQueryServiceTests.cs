@@ -378,17 +378,14 @@ public class WorldQueryServiceTests
         {
             Type = "worldCollisionNode",
             SectorHash = 1,
-            Actors = new[]
+            Shapes = new[]
             {
-                new VSCollisionActor
+                new VSCollisionShape[]
                 {
-                    Transform = Transform(),
-                    Shapes = new VSCollisionShape[]
+                    new VSCollisionSphereShape
                     {
-                        new VSCollisionSphereShape
-                        {
-                            Transform = Transform(scale: new Vector3(1))
-                        }
+                        Transform = Transform(),
+                        Size = new Vector3(1)
                     }
                 }
             }
@@ -412,18 +409,14 @@ public class WorldQueryServiceTests
         {
             Type = "worldCollisionNode",
             SectorHash = 1,
-            Actors = new[]
+            Shapes = new[]
             {
-                new VSCollisionActor
+                new VSCollisionShape[]
                 {
-                    Transform = Transform(),
-                    Shapes = new VSCollisionShape[]
+                    new VSCollisionMeshShape
                     {
-                        new VSCollisionMeshShape
-                        {
-                            Transform = Transform(),
-                            Hash = 2
-                        }
+                        Transform = Transform(),
+                        Hash = 2
                     }
                 }
             }

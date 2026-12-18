@@ -228,7 +228,7 @@ public class VSSectorParserTests
     }
 
     [Fact]
-    public void ParseFromCR2W_ParsesCollisionNodeWithActorsAndShapes()
+    public void ParseFromCR2W_ParsesCollisionNodeWithFoldedShapes()
     {
         var sector = new worldStreamingSector
         {
@@ -287,15 +287,70 @@ public class VSSectorParserTests
         Assert.NotNull(result.Data);
         var parsedNode = Assert.IsType<VSCollisionNode>(Assert.Single(result.Data.Nodes));
         Assert.Equal(12345UL, parsedNode.SectorHash);
-        var actor = Assert.Single(parsedNode.Actors);
-        Assert.Equal(new Vector3(1, 2, 3), actor.Transform.Position);
-        Assert.Equal(2, actor.Shapes.Length);
+        var shapes = Assert.Single(parsedNode.Shapes);
+        Assert.Equal(2, shapes.Length);
 
-        var parsedBoxShape = Assert.IsType<VSCollisionBoxShape>(actor.Shapes[0]);
-        Assert.Equal(new Vector3(2, 3, 4), parsedBoxShape.Transform.Scale);
+        var parsedBoxShape = Assert.IsType<VSCollisionBoxShape>(shapes[0]);
+        Assert.Equal(new Vector3(2, 3, 4), parsedBoxShape.Size);
+        Assert.Equal(new Vector3(1, 2, 3), parsedBoxShape.Transform.Position);
 
-        var parsedMeshShape = Assert.IsType<VSCollisionMeshShape>(actor.Shapes[1]);
+        var parsedMeshShape = Assert.IsType<VSCollisionMeshShape>(shapes[1]);
         Assert.Equal(999UL, parsedMeshShape.Hash);
+        Assert.Equal(new Vector3(6, 8, 10), parsedMeshShape.Transform.Position);
+    }
+
+    [Fact]
+    public void ParseFromCR2W_FoldsActorTransformIntoShapes()
+    {
+        var sector = new worldStreamingSector
+        {
+            Version = 62
+        };
+
+        var collisionNode = new worldCollisionNode
+        {
+            SectorHash = 12345UL,
+            NumActors = 1
+        };
+
+        var collisionBuffer = new TestCollisionBuffer();
+        var collisionActor = new CollisionActor
+        {
+            Position = new WorldPosition
+            {
+                X = new FixedPoint { Bits = FixedPointVector3Converter.FromFloat(1f) },
+                Y = new FixedPoint { Bits = FixedPointVector3Converter.FromFloat(2f) },
+                Z = new FixedPoint { Bits = FixedPointVector3Converter.FromFloat(3f) }
+            },
+            Orientation = new WQuaternion { I = 0, J = 0, K = 0, R = 1 },
+            Scale = new WVector3 { X = 2, Y = 2, Z = 2 }
+        };
+
+        collisionActor.Shapes.Add(new CollisionShapeSimple
+        {
+            ShapeType = WEnums.physicsShapeType.Box,
+            Position = new WVector3 { X = 1, Y = 0, Z = 0 },
+            Rotation = new WQuaternion { I = 0, J = 0, K = 0, R = 1 },
+            Size = new WVector3 { X = 2, Y = 3, Z = 4 }
+        });
+        collisionBuffer.Actors.Add(collisionActor);
+        collisionNode.CompiledData = CreateDataBuffer(collisionBuffer);
+
+        sector.Nodes.Add(new CHandle<worldNode>(collisionNode));
+        sector.NodeData = CreateDataBuffer(new worldNodeDataBuffer());
+
+        var cr2w = new CR2WFile { RootChunk = sector };
+
+        var result = CreateParser().ParseFromCR2W(cr2w);
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.NotNull(result.Data);
+        var parsedNode = Assert.IsType<VSCollisionNode>(Assert.Single(result.Data.Nodes));
+        var shape = Assert.IsType<VSCollisionBoxShape>(Assert.Single(Assert.Single(parsedNode.Shapes)));
+
+        Assert.Equal(new Vector3(2, 3, 4), shape.Size);
+        Assert.Equal(new Vector3(2), shape.Transform.Scale);
+        Assert.Equal(new Vector3(3, 2, 3), shape.Transform.Position);
     }
 
     [Fact]

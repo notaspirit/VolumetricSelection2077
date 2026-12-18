@@ -40,11 +40,12 @@ public class CollisionCheckServiceTests
     {
         var shape = new VSCollisionBoxShape
         {
-            Transform = Transform()
+            Transform = Transform(),
+            Size = Vector3.One
         };
 
         Assert.True(CollisionCheckService.IsCollisionBoxInsideSelectionBox(
-            shape, Transform(), SelectionAabb, SelectionObb));
+            shape, SelectionAabb, SelectionObb));
     }
 
     [Fact]
@@ -52,11 +53,12 @@ public class CollisionCheckServiceTests
     {
         var shape = new VSCollisionBoxShape
         {
-            Transform = Transform()
+            Transform = Transform(new Vector3(100)),
+            Size = Vector3.One
         };
 
         Assert.False(CollisionCheckService.IsCollisionBoxInsideSelectionBox(
-            shape, Transform(new Vector3(100)), SelectionAabb, SelectionObb));
+            shape, SelectionAabb, SelectionObb));
     }
 
     [Fact]
@@ -64,11 +66,12 @@ public class CollisionCheckServiceTests
     {
         var shape = new VSCollisionCapsuleShape
         {
-            Transform = Transform(scale: new Vector3(1, 2, 1))
+            Transform = Transform(),
+            Size = new Vector3(1, 2, 1)
         };
 
         Assert.True(CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(
-            shape, Transform(), SelectionAabb, SelectionObb));
+            shape, SelectionAabb, SelectionObb));
     }
 
     [Fact]
@@ -76,11 +79,12 @@ public class CollisionCheckServiceTests
     {
         var shape = new VSCollisionCapsuleShape
         {
-            Transform = Transform(scale: new Vector3(1, 2, 1))
+            Transform = Transform(new Vector3(100)),
+            Size = new Vector3(1, 2, 1)
         };
 
         Assert.False(CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(
-            shape, Transform(new Vector3(100)), SelectionAabb, SelectionObb));
+            shape, SelectionAabb, SelectionObb));
     }
 
     [Fact]
@@ -88,11 +92,12 @@ public class CollisionCheckServiceTests
     {
         var shape = new VSCollisionSphereShape
         {
-            Transform = Transform(scale: new Vector3(1))
+            Transform = Transform(),
+            Size = new Vector3(1)
         };
 
         Assert.True(CollisionCheckService.IsCollisionSphereInsideSelectionBox(
-            shape, Transform(), SelectionObb));
+            shape, SelectionObb));
     }
 
     [Fact]
@@ -100,11 +105,12 @@ public class CollisionCheckServiceTests
     {
         var shape = new VSCollisionSphereShape
         {
-            Transform = Transform(scale: new Vector3(1))
+            Transform = Transform(new Vector3(100)),
+            Size = new Vector3(1)
         };
 
         Assert.False(CollisionCheckService.IsCollisionSphereInsideSelectionBox(
-            shape, Transform(new Vector3(100)), SelectionObb));
+            shape, SelectionObb));
     }
 
     [Fact]
@@ -150,12 +156,12 @@ public class CollisionCheckServiceTests
     }
 
     [Fact]
-    public void IsCollisonMeshInsideSelectionBox_AppliesActorAndShapeTransforms()
+    public void IsCollisionMeshInsideSelectionBox_AppliesFoldedShapeTransform()
     {
         Assert.True(CollisionCheckService.IsCollisionMeshInsideSelectionBox(
-            UnitMesh(), SelectionObb, SelectionAabb, Transform(), Transform()));
+            UnitMesh(), SelectionObb, SelectionAabb, Transform()));
 
         Assert.False(CollisionCheckService.IsCollisionMeshInsideSelectionBox(
-            UnitMesh(), SelectionObb, SelectionAabb, Transform(new Vector3(100)), Transform()));
+            UnitMesh(), SelectionObb, SelectionAabb, Transform(new Vector3(100))));
     }
 }

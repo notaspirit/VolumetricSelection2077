@@ -96,57 +96,50 @@ public class FormatterTests
                     Type = "worldCollisionNode",
                     DebugName = "collision node",
                     SectorHash = 42,
-                    Actors =
+                    Shapes =
                     [
-                        new VSCollisionActor
-                        {
-                            Transform = new VSTransform
+                        [
+                            new VSCollisionBoxShape
                             {
-                                Position = new Vector3(1, 2, 3),
-                                Rotation = Quaternion.Identity,
-                                Scale = Vector3.One
+                                Transform = new VSTransform
+                                {
+                                    Position = new Vector3(1, 2, 3),
+                                    Rotation = Quaternion.Identity,
+                                    Scale = Vector3.One
+                                },
+                                Size = new Vector3(2, 3, 4)
                             },
-                            Shapes =
-                            [
-                                new VSCollisionBoxShape
+                            new VSCollisionCapsuleShape
+                            {
+                                Transform = new VSTransform
                                 {
-                                    Transform = new VSTransform
-                                    {
-                                        Position = Vector3.Zero,
-                                        Rotation = Quaternion.Identity,
-                                        Scale = new Vector3(2, 3, 4)
-                                    }
+                                    Position = new Vector3(2, 2, 3),
+                                    Rotation = Quaternion.Identity,
+                                    Scale = Vector3.One
                                 },
-                                new VSCollisionCapsuleShape
+                                Size = new Vector3(1, 2, 1)
+                            },
+                            new VSCollisionSphereShape
+                            {
+                                Transform = new VSTransform
                                 {
-                                    Transform = new VSTransform
-                                    {
-                                        Position = new Vector3(1, 0, 0),
-                                        Rotation = Quaternion.Identity,
-                                        Scale = new Vector3(1, 2, 1)
-                                    }
+                                    Position = new Vector3(1, 3, 3),
+                                    Rotation = Quaternion.Identity,
+                                    Scale = Vector3.One
                                 },
-                                new VSCollisionSphereShape
+                                Size = new Vector3(3)
+                            },
+                            new VSCollisionMeshShape
+                            {
+                                Transform = new VSTransform
                                 {
-                                    Transform = new VSTransform
-                                    {
-                                        Position = new Vector3(0, 1, 0),
-                                        Rotation = Quaternion.Identity,
-                                        Scale = new Vector3(3)
-                                    }
+                                    Position = new Vector3(1, 2, 3),
+                                    Rotation = Quaternion.Identity,
+                                    Scale = Vector3.One
                                 },
-                                new VSCollisionMeshShape
-                                {
-                                    Transform = new VSTransform
-                                    {
-                                        Position = Vector3.Zero,
-                                        Rotation = Quaternion.Identity,
-                                        Scale = Vector3.One
-                                    },
-                                    Hash = 7
-                                }
-                            ]
-                        }
+                                Hash = 7
+                            }
+                        ]
                     ]
                 },
                 new VSCookedNode
@@ -162,19 +155,7 @@ public class FormatterTests
                         new VSInnerCollisionNode
                         {
                             SectorHash = 84,
-                            Actors =
-                            [
-                                new VSCollisionActor
-                                {
-                                    Transform = new VSTransform
-                                    {
-                                        Position = new Vector3(7, 8, 9),
-                                        Rotation = Quaternion.Identity,
-                                        Scale = Vector3.One
-                                    },
-                                    Shapes = []
-                                }
-                            ]
+                            Shapes = [[]]
                         }
                     ]
                 }
@@ -222,17 +203,20 @@ public class FormatterTests
         Assert.Equal("worldCollisionNode", collisionNode.Type);
         Assert.Equal("collision node", collisionNode.DebugName);
         Assert.Equal(42UL, collisionNode.SectorHash);
-        var actor = Assert.Single(collisionNode.Actors);
-        Assert.Equal(new Vector3(1, 2, 3), actor.Transform.Position);
-        Assert.Equal(4, actor.Shapes.Length);
-        var box = Assert.IsType<VSCollisionBoxShape>(actor.Shapes[0]);
-        Assert.Equal(new Vector3(2, 3, 4), box.Transform.Scale);
-        var capsule = Assert.IsType<VSCollisionCapsuleShape>(actor.Shapes[1]);
-        Assert.Equal(new Vector3(1, 2, 1), capsule.Transform.Scale);
-        var sphere = Assert.IsType<VSCollisionSphereShape>(actor.Shapes[2]);
-        Assert.Equal(new Vector3(3), sphere.Transform.Scale);
-        var mesh = Assert.IsType<VSCollisionMeshShape>(actor.Shapes[3]);
+        var shapes = Assert.Single(collisionNode.Shapes);
+        Assert.Equal(4, shapes.Length);
+        var box = Assert.IsType<VSCollisionBoxShape>(shapes[0]);
+        Assert.Equal(new Vector3(2, 3, 4), box.Size);
+        Assert.Equal(new Vector3(1, 2, 3), box.Transform.Position);
+        var capsule = Assert.IsType<VSCollisionCapsuleShape>(shapes[1]);
+        Assert.Equal(new Vector3(1, 2, 1), capsule.Size);
+        Assert.Equal(new Vector3(2, 2, 3), capsule.Transform.Position);
+        var sphere = Assert.IsType<VSCollisionSphereShape>(shapes[2]);
+        Assert.Equal(new Vector3(3), sphere.Size);
+        Assert.Equal(new Vector3(1, 3, 3), sphere.Transform.Position);
+        var mesh = Assert.IsType<VSCollisionMeshShape>(shapes[3]);
         Assert.Equal(7UL, mesh.Hash);
+        Assert.Equal(new Vector3(1, 2, 3), mesh.Transform.Position);
 
         var cookedNode = Assert.IsType<VSCookedNode>(result.Nodes[3]);
         Assert.Equal("worldCookedNode", cookedNode.Type);
@@ -242,7 +226,7 @@ public class FormatterTests
         Assert.Equal("base\\inner.mesh", innerResourceNode.ResourcePath.GetResolvedText());
         var innerCollisionNode = Assert.IsType<VSInnerCollisionNode>(cookedNode.InnerNodes[1]);
         Assert.Equal(84UL, innerCollisionNode.SectorHash);
-        Assert.Equal(new Vector3(7, 8, 9), Assert.Single(innerCollisionNode.Actors).Transform.Position);
+        Assert.Empty(Assert.Single(innerCollisionNode.Shapes));
 
         var nodeData = Assert.Single(result.NodeData);
         Assert.Equal(3, nodeData.NodeIndex);

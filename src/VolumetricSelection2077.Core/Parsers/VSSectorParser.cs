@@ -173,14 +173,17 @@ public class VSSectorParser : IVSSectorParser
 
                 case worldCollisionNode collisionNode:
                     var collisionActorBuffer = collisionNode.CompiledData.Data as CollisionBuffer;
-                    var actors = new VSCollisionActor[collisionNode.NumActors];
+                    var shapesByActor = new VSCollisionShape[collisionNode.NumActors][];
 
                     var actorIndex = 0;
                     foreach (var actor in collisionActorBuffer.Actors)
                     {
-                        var actorPosition = FixedPointVector3Converter.PosBitsToVec3(actor.Position);
-                        var actorRotation = actor.Orientation.ToSDXQ();
-                        var actorScale = actor.Scale.ToSDXV3();
+                        var actorTransform = new VSTransform
+                        {
+                            Position = FixedPointVector3Converter.PosBitsToVec3(actor.Position),
+                            Rotation = actor.Orientation.ToSDXQ(),
+                            Scale = actor.Scale.ToSDXV3()
+                        };
 
                         var shapes = new VSCollisionShape[actor.Shapes.Count];
                         var shapesIndex = 0;
@@ -195,42 +198,29 @@ public class VSSectorParser : IVSSectorParser
                                     var boxShape = shape as CollisionShapeSimple;
                                     vsShape = new VSCollisionBoxShape
                                     {
-                                        Transform = new VSTransform
-                                        {
-                                            Scale = boxShape!.Size.ToSDXV3()
-                                        }
+                                        Size = boxShape!.Size.ToSDXV3()
                                     };
                                     break;
                                 case WolvenKit.RED4.Types.Enums.physicsShapeType.Sphere:
                                     var sphereShape = shape as CollisionShapeSimple;
                                     vsShape = new VSCollisionSphereShape
                                     {
-                                        Transform = new VSTransform
-                                        {
-                                            Scale = sphereShape!.Size.ToSDXV3()
-                                        }
+                                        Size = sphereShape!.Size.ToSDXV3()
                                     };
                                     break;
                                 case WolvenKit.RED4.Types.Enums.physicsShapeType.Capsule:
                                     var capsuleShape = shape as CollisionShapeSimple;
                                     vsShape = new VSCollisionCapsuleShape
                                     {
-                                        Transform = new VSTransform
-                                        {
-                                            Scale = capsuleShape!.Size.ToSDXV3()
-                                        }
+                                        Size = capsuleShape!.Size.ToSDXV3()
                                     };
                                     break;
                                 case WolvenKit.RED4.Types.Enums.physicsShapeType.ConvexMesh:
                                 case WolvenKit.RED4.Types.Enums.physicsShapeType.TriangleMesh:
                                     var meshShape = shape as CollisionShapeMesh;
-                                    vsShape = new VSCollisionMeshShape()
+                                    vsShape = new VSCollisionMeshShape
                                     {
-                                        Hash = meshShape!.Hash,
-                                        Transform = new VSTransform
-                                        {
-                                            Scale = new Vector3(1)
-                                        }
+                                        Hash = meshShape!.Hash
                                     };
                                     break;
                                 default:
@@ -240,22 +230,14 @@ public class VSSectorParser : IVSSectorParser
 
                             vsShape.Transform.Position = shape.Position.ToSDXV3();
                             vsShape.Transform.Rotation = shape.Rotation.ToSDXQ();
+                            FoldActorTransform(vsShape, actorTransform);
 
                             shapes[shapesIndex] = vsShape;
 
                             shapesIndex++;
                         }
 
-                        actors[actorIndex] = new VSCollisionActor
-                        {
-                            Shapes = shapes,
-                            Transform = new VSTransform
-                            {
-                                Position = actorPosition,
-                                Rotation = actorRotation,
-                                Scale = actorScale
-                            }
-                        };
+                        shapesByActor[actorIndex] = shapes;
 
                         actorIndex++;
                     }
@@ -263,7 +245,7 @@ public class VSSectorParser : IVSSectorParser
                     parsedNode = new VSCollisionNode
                     {
                         SectorHash = collisionNode.SectorHash,
-                        Actors = actors
+                        Shapes = shapesByActor
                     };
                     break;
                 case worldCookedAcousticSectorNode cookedAcousticSectorNode:
@@ -414,24 +396,22 @@ public class VSSectorParser : IVSSectorParser
                         var vsInnerNode = new VSInnerCollisionNode
                         {
                             SectorHash = info.SectorHash,
-                            Actors = new VSCollisionActor[innerNode.Actors.Count]
+                            Shapes = new VSCollisionShape[innerNode.Actors.Count][]
                         };
 
                         for (var cookedActorIndex = 0; cookedActorIndex < innerNode.Actors.Count; cookedActorIndex++)
                         {
                             var actor = innerNode.Actors[cookedActorIndex];
-                            var vsActor = new VSCollisionActor
+                            var actorTransform = new VSTransform
                             {
-                                Transform = new VSTransform
-                                {
-                                    Position = actor.Transform.Position.ToSDXV3(),
-                                    Rotation = actor.Transform.Orientation.ToSDXQ(),
-                                    Scale = innerNode.Scales.TryGetElementAt(actor.ScaleIndex, out var wScale)
-                                        ? wScale!.ToSDXV3()
-                                        : new Vector3(1)
-                                },
-                                Shapes = new VSCollisionShape[actor.ShapeCount]
+                                Position = actor.Transform.Position.ToSDXV3(),
+                                Rotation = actor.Transform.Orientation.ToSDXQ(),
+                                Scale = innerNode.Scales.TryGetElementAt(actor.ScaleIndex, out var wScale)
+                                    ? wScale!.ToSDXV3()
+                                    : new Vector3(1)
                             };
+
+                            var shapes = new VSCollisionShape[actor.ShapeCount];
 
                             for (var si = 0; si < actor.ShapeCount; si++)
                             {
@@ -448,10 +428,12 @@ public class VSSectorParser : IVSSectorParser
                                         out var rotation))
                                     vsShape.Transform.Rotation = rotation!.ToSDXQ();
 
-                                vsActor.Shapes[si] = vsShape;
+                                FoldActorTransform(vsShape, actorTransform);
+
+                                shapes[si] = vsShape;
                             }
 
-                            vsInnerNode.Actors[cookedActorIndex] = vsActor;
+                            vsInnerNode.Shapes[cookedActorIndex] = shapes;
                         }
 
                         ((VSCookedNode)parsedNode).InnerNodes[i] = vsInnerNode;
@@ -721,6 +703,34 @@ public class VSSectorParser : IVSSectorParser
         return result;
     }
 
+    /// <summary>
+    /// Composes a shape's local transform with its collision actor transform and stores the result on the shape.
+    /// Shape dimensions stay in local space so consumers only need to apply <see cref="VSCollisionShape.Transform"/>.
+    /// </summary>
+    private static void FoldActorTransform(VSCollisionShape shape, VSTransform actorTransform)
+    {
+        // Primitive dimensions are stored separately, so only mesh shapes contribute a local scale here.
+        var localScale = shape is VSCollisionMeshShape ? shape.Transform.Scale : new Vector3(1);
+
+        var shapeMatrix = Matrix.Scaling(localScale) *
+                          Matrix.RotationQuaternion(shape.Transform.Rotation) *
+                          Matrix.Translation(shape.Transform.Position);
+
+        var actorMatrix = Matrix.Scaling(actorTransform.Scale) *
+                          Matrix.RotationQuaternion(actorTransform.Rotation) *
+                          Matrix.Translation(actorTransform.Position);
+
+        var combinedMatrix = shapeMatrix * actorMatrix;
+        combinedMatrix.Decompose(out var scale, out var rotation, out var translation);
+
+        shape.Transform = new VSTransform
+        {
+            Position = translation,
+            Rotation = rotation,
+            Scale = scale
+        };
+    }
+
     private static VSCollisionShape VSCollisionShapeFromCollisionSourceKey(PhysicsGeometryBaseData data)
     {
         switch (data)
@@ -733,7 +743,7 @@ public class VSSectorParser : IVSSectorParser
                     PhysicsGeometrySphereData => new VSCollisionSphereShape(),
                     _ => throw new ArgumentOutOfRangeException(nameof(data))
                 };
-                sizeShape.Transform.Scale = sizeData.Size.ToSDXV3();
+                sizeShape.Size = sizeData.Size.ToSDXV3();
                 return sizeShape;
             case IPhysicsGeometryHashData hashData:
                 var meshShape = new VSCollisionMeshShape
