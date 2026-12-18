@@ -8,6 +8,7 @@ using WolvenKit.Common;
 using WEnums = WolvenKit.RED4.Types.Enums;
 using Vector3 = SharpDX.Vector3;
 using Result = VolumetricSelection2077.Core.Models.Result;
+using ResourcePath = WolvenKit.RED4.Types.ResourcePath;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -68,8 +69,8 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
             progressService?.AddSection(new ProgressSection(ProcessingProgressSection, 8));
             progressService?.AddTarget(StartupProgressSection, 1);
 
-            List<string> vanillaSectors = [];
-            List<string> moddedSectors = [];
+            List<ResourcePath> vanillaSectors = [];
+            List<ResourcePath> moddedSectors = [];
 
             switch (mode)
             {
@@ -114,7 +115,7 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
                 return result;
             }
 
-            var tasks = new ConcurrentBag<(string, Result)>();
+            var tasks = new ConcurrentBag<(ResourcePath, Result)>();
             try
             {
                 var pOptions = new ParallelOptions
@@ -184,7 +185,7 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
     /// error occurs, <see cref="ResultStatus.Warning"/> if part of the sector could not be resolved and only
     /// position data was used, and <see cref="ResultStatus.Ok"/> otherwise.
     /// </returns>
-    public async Task<Result> BuildSectorInfo(string sectorPath, CacheDatabase? database, bool verbose = false)
+    public async Task<Result> BuildSectorInfo(ResourcePath sectorPath, CacheDatabase? database, bool verbose = false)
     {
         var result = new Result
         {
@@ -261,18 +262,18 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
         }
     }
 
-    private List<string> GetVanillaSectors() =>
+    private List<ResourcePath> GetVanillaSectors() =>
         _archiveManager.GetGameArchives()
             .SelectMany(x => x.Files.Values
                 .Where(y => y.Extension == ".streamingsector")
-                .Select(y => y.FileName))
+                .Select(y => (ResourcePath)y.FileName))
             .ToList();
 
-    private List<string> GetModdedSectors() =>
+    private List<ResourcePath> GetModdedSectors() =>
         _archiveManager.GetModArchives()
             .SelectMany(x => x.Files.Values
                 .Where(y => y.Extension == ".streamingsector")
-                .Select(y => y.FileName))
+                .Select(y => (ResourcePath)y.FileName))
             .ToList();
 
     private static void AddObbBounds(ref Vector3 min, ref Vector3 max, OrientedBoundingBox obb)
@@ -287,7 +288,7 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
     private Result ApplyResourceNode(IVSResourceNode resourceNode, VSNodeData nodeData, Vector3MinMax sectorBounds, bool verbose = false)
     {
         var result = new Result();
-        var lowerExt = Path.GetExtension(resourceNode.ResourcePath.ToLowerInvariant());
+        var lowerExt = Path.GetExtension((resourceNode.ResourcePath.GetResolvedText() ?? string.Empty).ToLowerInvariant());
 
         switch (lowerExt)
         {

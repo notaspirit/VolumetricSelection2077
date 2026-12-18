@@ -83,91 +83,91 @@ public class VSSectorParser : IVSSectorParser
                 case worldMeshNode meshNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = meshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = meshNode.Mesh.DepotPath
                     };
                     break;
 
                 case V2310.worldInstancedMeshNode instancedMeshNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = instancedMeshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = instancedMeshNode.Mesh.DepotPath
                     };
                     break;
 
                 case worldInstancedOccluderNode instancedOccluderNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = instancedOccluderNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = instancedOccluderNode.Mesh.DepotPath
                     };
                     break;
 
                 case worldTerrainMeshNode terrainMeshNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = terrainMeshNode.MeshRef.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = terrainMeshNode.MeshRef.DepotPath
                     };
                     break;
 
                 case worldBendedMeshNode bendedMeshNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = bendedMeshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = bendedMeshNode.Mesh.DepotPath
                     };
                     break;
 
                 case worldPhysicalDestructionNode destructionNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = destructionNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = destructionNode.Mesh.DepotPath
                     };
                     break;
 
                 case worldFoliageNode foliageNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = foliageNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = foliageNode.Mesh.DepotPath
                     };
                     break;
 
                 case worldStaticOccluderMeshNode staticOccluderMeshNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = staticOccluderMeshNode.Mesh.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = staticOccluderMeshNode.Mesh.DepotPath
                     };
                     break;
 
                 case worldStaticDecalNode staticDecalNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = staticDecalNode.Material.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = staticDecalNode.Material.DepotPath
                     };
                     break;
 
                 case worldEffectNode effectNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = effectNode.Effect.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = effectNode.Effect.DepotPath
                     };
                     break;
 
                 case worldStaticParticleNode staticParticleNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = staticParticleNode.ParticleSystem.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = staticParticleNode.ParticleSystem.DepotPath
                     };
                     break;
 
                 case worldPrefabNode prefabNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = prefabNode.Prefab.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = prefabNode.Prefab.DepotPath
                     };
                     break;
 
                 case worldEntityNode entityNode:
                     parsedNode = new VSResourceNode
                     {
-                        ResourcePath = entityNode.EntityTemplate.DepotPath.GetResolvedText() ?? ""
+                        ResourcePath = entityNode.EntityTemplate.DepotPath
                     };
                     break;
 
@@ -281,7 +281,7 @@ public class VSSectorParser : IVSSectorParser
                         InnerNodes =
                         [
                             .. cookedAcousticSectorNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
-                                { ResourcePath = innerNode.Data.DepotPath.GetResolvedText() ?? "" })
+                                { ResourcePath = innerNode.Data.DepotPath })
                         ]
                     };
                     break;
@@ -300,7 +300,7 @@ public class VSSectorParser : IVSSectorParser
                         InnerNodes =
                         [
                             .. cookedBendedMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
-                                { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                                { ResourcePath = innerNode.Mesh.DepotPath })
                         ]
                     };
                     break;
@@ -313,7 +313,7 @@ public class VSSectorParser : IVSSectorParser
                                 InnerNodes =
                                 [
                                     .. cookedStaticMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
-                                        { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                                        { ResourcePath = innerNode.Mesh.DepotPath })
                                 ]
                             };
                             break;
@@ -323,7 +323,7 @@ public class VSSectorParser : IVSSectorParser
                                 InnerNodes =
                                 [
                                     .. cookedGenericProxyMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
-                                        { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                                        { ResourcePath = innerNode.Mesh.DepotPath })
                                 ]
                             };
                             break;
@@ -349,7 +349,7 @@ public class VSSectorParser : IVSSectorParser
                         InnerNodes =
                         [
                             .. cookedStaticDecalNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
-                                { ResourcePath = innerNode.Material.DepotPath.GetResolvedText() ?? "" })
+                                { ResourcePath = innerNode.Material.DepotPath })
                         ]
                     };
                     break;
@@ -368,7 +368,7 @@ public class VSSectorParser : IVSSectorParser
                         InnerNodes =
                         [
                             .. cookedInstancedMeshNodeBuffer.InnerNodes.Select(innerNode => new VSInnerResourceNode
-                                { ResourcePath = innerNode.Mesh.DepotPath.GetResolvedText() ?? "" })
+                                { ResourcePath = innerNode.Mesh.DepotPath })
                         ]
                     };
                     break;

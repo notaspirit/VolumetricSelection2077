@@ -1,5 +1,5 @@
 using VolumetricSelection2077.Core.Models;
-using WolvenKit.RED4.CR2W.Archive;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -10,7 +10,7 @@ public interface IGameFileService
 {
     Task<Result<VSMesh>> GetPhysXMesh(ulong sectorHash, ulong actorHash);
 
-    Result GetResource(string path, Type type);
+    Result GetResource(ResourcePath path, Type type);
 
-    Result<T> GetResource<T>(string path);
+    Result<T> GetResource<T>(ResourcePath path);
 }

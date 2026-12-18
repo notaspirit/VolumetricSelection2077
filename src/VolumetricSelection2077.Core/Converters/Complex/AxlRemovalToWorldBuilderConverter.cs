@@ -226,7 +226,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                         Appearance = entAppearance,
                         Appearances = entAppearances,
                         AppearanceIndex = entAppearances.ToList().IndexOf(entAppearance),
-                        ResourcePath = entityNode.EntityTemplate.DepotPath,
+                        ResourcePath = entityNode.EntityTemplate.DepotPath.GetResolvedText() ?? string.Empty,
                         InstanceDataChanges = GetInstanceDataChanges(entityNode)
                     }
                 };
@@ -263,7 +263,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             PrimaryRange = nodeDataEntry.StreamingDistance,
                             SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
-                            ResourcePath = foliageNode.Mesh.DepotPath,
+                            ResourcePath = foliageNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                             Appearance = foliageNode.MeshAppearance,
                         }
                     });
@@ -305,7 +305,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                                     PrimaryRange = nodeDataEntry.StreamingDistance,
                                     SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
-                                    ResourcePath = instancedDestructibleMeshNode.Mesh.DepotPath,
+                                    ResourcePath = instancedDestructibleMeshNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                                     Appearance = instancedDestructibleMeshNode.MeshAppearance,
                                 }
                             };
@@ -326,7 +326,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                                     PrimaryRange = nodeDataEntry.StreamingDistance,
                                     SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
-                                    ResourcePath = instancedDestructibleMeshNode.Mesh.DepotPath,
+                                    ResourcePath = instancedDestructibleMeshNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                                     Appearance = instancedDestructibleMeshNode.MeshAppearance,
                                 }
                             };
@@ -352,7 +352,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             Name = GetSpawnableName(destructionNode),
                             Spawnable = new DynamicMesh
                             {
-                                ResourcePath = destructionNode.Mesh.DepotPath,
+                                ResourcePath = destructionNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                                 Appearance = destructionNode.MeshAppearance,
                                 Scale = nodeDataEntry.Scale,
                             }
@@ -364,7 +364,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             Name = GetSpawnableName(destructionNode),
                             Spawnable = new Mesh()
                             {
-                                ResourcePath = destructionNode.Mesh.DepotPath,
+                                ResourcePath = destructionNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                                 Appearance = destructionNode.MeshAppearance,
                                 Scale = nodeDataEntry.Scale,
                             }
@@ -420,7 +420,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                     Name = GetSpawnableName(effectNode),
                     Spawnable = new Effect
                     {
-                        ResourcePath = effectNode.Effect.DepotPath
+                        ResourcePath = effectNode.Effect.DepotPath.GetResolvedText() ?? string.Empty
                     }
                 };
                 PopulateSpawnable(ref spawnableEffect, nodeDataEntry);
@@ -437,7 +437,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                     Name = GetSpawnableName(particleNode),
                     Spawnable = new Particle
                     {
-                        ResourcePath = particleNode.ParticleSystem.DepotPath,
+                        ResourcePath = particleNode.ParticleSystem.DepotPath.GetResolvedText() ?? string.Empty,
                         EmissionRate = particleNode.EmissionRate
                     }
                 };
@@ -460,7 +460,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                         CastLocalShadows = bendedMeshNode.CastLocalShadows,
                         CastShadows = bendedMeshNode.CastShadows,
 
-                        ResourcePath = bendedMeshNode.Mesh.DepotPath,
+                        ResourcePath = bendedMeshNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                         Appearance = bendedMeshNode.MeshAppearance,
                     }
                 };
@@ -478,7 +478,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                     Name = GetSpawnableName(decalNode),
                     Spawnable = new Decal
                     {
-                        ResourcePath = decalNode.Material.DepotPath,
+                        ResourcePath = decalNode.Material.DepotPath.GetResolvedText() ?? string.Empty,
                         Alpha = decalNode.Alpha,
                         AutoHideDistance = decalNode.AutoHideDistance,
                         HorizontalFlip = decalNode.HorizontalFlip,
@@ -501,7 +501,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                     Spawnable = new Mesh
                     {
                         Scale = nodeDataEntry.Scale,
-                        ResourcePath = terrainMeshNode.MeshRef.DepotPath
+                        ResourcePath = terrainMeshNode.MeshRef.DepotPath.GetResolvedText() ?? string.Empty
                     }
                 };
                 
@@ -595,7 +595,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             PrimaryRange = nodeDataEntry.StreamingDistance,
                             SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
                     
-                            ResourcePath = instancedMeshNode.Mesh.DepotPath,
+                            ResourcePath = instancedMeshNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                             Appearance = instancedMeshNode.MeshAppearance,
                         }
                     });
@@ -701,7 +701,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                         decalInnerNode.Material.DepotPath.GetString()),
                     Spawnable = new Decal
                     {
-                        ResourcePath = decalInnerNode.Material.DepotPath,
+                        ResourcePath = decalInnerNode.Material.DepotPath.GetResolvedText() ?? string.Empty,
                         Alpha = decalInnerNode.Alpha,
                         AutoHideDistance = decalInnerNode.AutoHideDistance,
                         HorizontalFlip = decalFlags.HasFlag(WEnums.CookedStaticDecalNodeEntryData_EMiscFlags.HorizontalFlip),
@@ -767,7 +767,7 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
                             PrimaryRange = nodeDataEntry.StreamingDistance,
                             SecondaryRange = nodeDataEntry.SecondaryRefPointDistance,
 
-                            ResourcePath = instancedInnerNode.Mesh.DepotPath,
+                            ResourcePath = instancedInnerNode.Mesh.DepotPath.GetResolvedText() ?? string.Empty,
                             Appearance = instancedInnerNode.MeshAppearance,
                         }
                     });
@@ -1402,21 +1402,22 @@ public class AxlRemovalToWorldBuilderConverter : IAxlRemovalToWorldBuilderConver
         return string.IsNullOrEmpty(name) ? "Generated by VS2077" : name;
     }
 
-    private void HandleEmbeddedResourceWarning(string resourcePath, string sectorPath, ref CR2WFile sector)
+    private void HandleEmbeddedResourceWarning(ResourcePath resourcePath, string sectorPath, ref CR2WFile sector)
     {
-        if (sector.EmbeddedFiles.All(f => f.FileName != resourcePath))
+        var resourcePathText = resourcePath.GetResolvedText() ?? string.Empty;
+        if (sector.EmbeddedFiles.All(f => f.FileName != resourcePathText))
             return;
 
         if (_embeddedResourcePaths.TryGetValue(sectorPath, out var embeddedResourcePaths))
         {
-            if (embeddedResourcePaths.Contains(resourcePath))
+            if (embeddedResourcePaths.Contains(resourcePathText))
                 return;
             
-            embeddedResourcePaths.Add(resourcePath);
+            embeddedResourcePaths.Add(resourcePathText);
         }
         else
         {
-            _embeddedResourcePaths.Add(sectorPath, new List<string> { resourcePath });
+            _embeddedResourcePaths.Add(sectorPath, new List<string> { resourcePathText });
         }
     }
 }

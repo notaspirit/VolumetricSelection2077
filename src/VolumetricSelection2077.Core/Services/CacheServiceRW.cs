@@ -7,6 +7,7 @@ using LightningDB;
 using MessagePack;
 using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Models;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -15,6 +16,10 @@ namespace VolumetricSelection2077.Core.Services;
 /// </summary>
 public partial class CacheService
 {
+    private static byte[] GetKeyBytes(ResourcePath key) => BitConverter.GetBytes(key.GetRedHash());
+
+    private static ResourcePath GetKeyFromBytes(byte[] keyBytes) => (ResourcePath)BitConverter.ToUInt64(keyBytes);
+
     /// <summary>
     /// Gets a single entry from the cache
     /// </summary>
@@ -61,7 +66,7 @@ public partial class CacheService
 
             foreach (LightningDatabase db in dbs)
             {
-                var (code, _, value) = tx.Get(db, Encoding.UTF8.GetBytes(request.Key));
+                var (code, _, value) = tx.Get(db, GetKeyBytes(request.Key));
                 if (code == MDBResultCode.Success)
                 {
                     return new Result<byte[]>
@@ -87,11 +92,11 @@ public partial class CacheService
     /// </summary>
     /// <param name="database"></param>
     /// <returns>A result containing all entries in the requested database.</returns>
-    public Result<KeyValuePair<string, byte[]>[]> GetAllEntries(CacheDatabase database)
+    public Result<KeyValuePair<ResourcePath, byte[]>[]> GetAllEntries(CacheDatabase database)
     {
         if (!_isInitialized)
         {
-            var errorResult = new Result<KeyValuePair<string, byte[]>[]> { Status = ResultStatus.Error };
+            var errorResult = new Result<KeyValuePair<ResourcePath, byte[]>[]> { Status = ResultStatus.Error };
             errorResult.AddMessage("Cache service is not initialized.");
             return errorResult;
         }
@@ -115,17 +120,17 @@ public partial class CacheService
                 if (moddedResult.Status == ResultStatus.Error || moddedResult.Data == null)
                     return moddedResult;
 
-                return new Result<KeyValuePair<string, byte[]>[]>
+                return new Result<KeyValuePair<ResourcePath, byte[]>[]>
                 {
                     Status = ResultStatus.Ok,
                     Data = vanillaResult.Data.Concat(moddedResult.Data).ToArray()
                 };
             case CacheDatabase.AllDatabases:
-                var unsupportedResult = new Result<KeyValuePair<string, byte[]>[]> { Status = ResultStatus.Error };
+                var unsupportedResult = new Result<KeyValuePair<ResourcePath, byte[]>[]> { Status = ResultStatus.Error };
                 unsupportedResult.AddMessage("Getting all entries from all databases is not supported.");
                 return unsupportedResult;
             default:
-                var defaultResult = new Result<KeyValuePair<string, byte[]>[]> { Status = ResultStatus.Error };
+                var defaultResult = new Result<KeyValuePair<ResourcePath, byte[]>[]> { Status = ResultStatus.Error };
                 defaultResult.AddMessage($"Unsupported database: {database}");
                 return defaultResult;
         }
@@ -136,23 +141,23 @@ public partial class CacheService
     /// </summary>
     /// <param name="db"></param>
     /// <returns>A result containing all entries in the database.</returns>
-    private Result<KeyValuePair<string, byte[]>[]> GetAllEntries(LightningDatabase db)
+    private Result<KeyValuePair<ResourcePath, byte[]>[]> GetAllEntries(LightningDatabase db)
     {
         try
         {
             using var tx = _env.BeginTransaction();
-            KeyValuePair<string, byte[]>[] entries = new KeyValuePair<string, byte[]>[db.DatabaseStats.Entries];
+            KeyValuePair<ResourcePath, byte[]>[] entries = new KeyValuePair<ResourcePath, byte[]>[db.DatabaseStats.Entries];
             using (var cursor = tx.CreateCursor(db))
             {
                 int i = 0;
                 while (cursor.Next() == MDBResultCode.Success)
                 {
-                    entries[i] = new KeyValuePair<string, byte[]>(Encoding.UTF8.GetString(cursor.GetCurrent().key.CopyToNewArray()), cursor.GetCurrent().value.CopyToNewArray());
+                    entries[i] = new KeyValuePair<ResourcePath, byte[]>(GetKeyFromBytes(cursor.GetCurrent().key.CopyToNewArray()), cursor.GetCurrent().value.CopyToNewArray());
                     i++;
                 }
             }
 
-            return new Result<KeyValuePair<string, byte[]>[]>
+            return new Result<KeyValuePair<ResourcePath, byte[]>[]>
             {
                 Status = ResultStatus.Ok,
                 Data = entries
@@ -160,7 +165,7 @@ public partial class CacheService
         }
         catch (Exception ex)
         {
-            var result = new Result<KeyValuePair<string, byte[]>[]> { Status = ResultStatus.Error };
+            var result = new Result<KeyValuePair<ResourcePath, byte[]>[]> { Status = ResultStatus.Error };
             result.AddMessage($"Failed to get all cache entries: {ex.Message}");
             return result;
         }
@@ -180,24 +185,25 @@ public partial class CacheService
         {
             using var tx = _env.BeginTransaction();
             MDBResultCode status;
+            var key = GetKeyBytes(request.Key);
             switch (request.Database)
             {
                 case CacheDatabase.Vanilla:
-                    status = tx.Put(_vanillaDatabase, Encoding.UTF8.GetBytes(request.Key), request.Data);
+                    status = tx.Put(_vanillaDatabase, key, request.Data);
                     break;
                 case CacheDatabase.Modded:
-                    status = tx.Put(_moddedDatabase, Encoding.UTF8.GetBytes(request.Key), request.Data);
+                    status = tx.Put(_moddedDatabase, key, request.Data);
                     break;
                 case CacheDatabase.VanillaBounds:
-                    status = tx.Put(_vanillaBoundsDatabase, Encoding.UTF8.GetBytes(request.Key), request.Data);
+                    status = tx.Put(_vanillaBoundsDatabase, key, request.Data);
                     break;
                 case CacheDatabase.ModdedBounds:
-                    status = tx.Put(_moddedBoundsDatabase, Encoding.UTF8.GetBytes(request.Key), request.Data);
+                    status = tx.Put(_moddedBoundsDatabase, key, request.Data);
                     break;
                 case CacheDatabase.AllBounds:
-                    status = tx.Put(_vanillaBoundsDatabase, Encoding.UTF8.GetBytes(request.Key), request.Data);
+                    status = tx.Put(_vanillaBoundsDatabase, key, request.Data);
                     if (status == MDBResultCode.Success)
-                        status = tx.Put(_moddedBoundsDatabase, Encoding.UTF8.GetBytes(request.Key), request.Data);
+                        status = tx.Put(_moddedBoundsDatabase, key, request.Data);
                     break;
                 default:
                     return new Result(ResultStatus.Error, $"Unsupported database: {request.Database}");
@@ -224,7 +230,7 @@ public partial class CacheService
     /// <param name="path">game file path</param>
     /// <param name="sector"></param>
     /// <param name="database"></param>
-    public void WriteEntry(string path, VSSector sector, CacheDatabase database)
+    public void WriteEntry(ResourcePath path, VSSector sector, CacheDatabase database)
     {
         if (!_isInitialized) return;
         _ = Task.Run(() =>
@@ -240,7 +246,7 @@ public partial class CacheService
     /// <param name="path">game file path</param>
     /// <param name="mesh"></param>
     /// <param name="database"></param>
-    public void WriteEntry(string path, VSMesh mesh, CacheDatabase database)
+    public void WriteEntry(ResourcePath path, VSMesh mesh, CacheDatabase database)
     {
         if (!_isInitialized) return;
         _ = Task.Run(() =>
@@ -324,7 +330,7 @@ public partial class CacheService
                 {
                     foreach (var request in requestsModded)
                     {
-                        var status = tx.Put(_moddedDatabase,Encoding.UTF8.GetBytes(request.Key), request.Data);
+                        var status = tx.Put(_moddedDatabase, GetKeyBytes(request.Key), request.Data);
                         if (status != MDBResultCode.Success)
                         {
                             result.Status = ResultStatus.Error;
@@ -337,7 +343,7 @@ public partial class CacheService
                 {
                     foreach (var request in requestsVanilla)
                     {
-                        var status = tx.Put(_vanillaDatabase,Encoding.UTF8.GetBytes(request.Key), request.Data);
+                        var status = tx.Put(_vanillaDatabase, GetKeyBytes(request.Key), request.Data);
                         if (status != MDBResultCode.Success)
                         {
                             result.Status = ResultStatus.Error;
@@ -350,7 +356,7 @@ public partial class CacheService
                 {
                     foreach (var request in requestsVanillaBounds)
                     {
-                        var status = tx.Put(_vanillaBoundsDatabase,Encoding.UTF8.GetBytes(request.Key), request.Data);
+                        var status = tx.Put(_vanillaBoundsDatabase, GetKeyBytes(request.Key), request.Data);
                         if (status != MDBResultCode.Success)
                         {
                             result.Status = ResultStatus.Error;
@@ -363,7 +369,7 @@ public partial class CacheService
                 {
                     foreach (var request in requestsModdedBounds)
                     {
-                        var status = tx.Put(_moddedBoundsDatabase,Encoding.UTF8.GetBytes(request.Key), request.Data);
+                        var status = tx.Put(_moddedBoundsDatabase, GetKeyBytes(request.Key), request.Data);
                         if (status != MDBResultCode.Success)
                         {
                             result.Status = ResultStatus.Error;

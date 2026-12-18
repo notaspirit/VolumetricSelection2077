@@ -16,6 +16,7 @@ public static class MessagePackConfig
         formatters.Add(new BoundingBoxFormatter());
         formatters.Add(new QuaternionFormatter());
         formatters.Add(new PlaneFormatter());
+        formatters.Add(new ResourcePathFormatter());
         List<IFormatterResolver> resolvers = new List<IFormatterResolver>();
         resolvers.Add(StandardResolver.Instance);
         var customResolver = CompositeResolver.Create(

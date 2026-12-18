@@ -1,6 +1,7 @@
 using MessagePack;
 using SharpDX;
 using WEnums = WolvenKit.RED4.Types.Enums;
+using ResourcePath = WolvenKit.RED4.Types.ResourcePath;
 
 namespace VolumetricSelection2077.Core.Models
 {
@@ -53,7 +54,7 @@ namespace VolumetricSelection2077.Core.Models
 
     public interface IVSResourceNode
     {
-        string ResourcePath { get; set; }
+        ResourcePath ResourcePath { get; set; }
     }
     
     [Union(0, typeof(VSNode))]
@@ -100,14 +101,14 @@ namespace VolumetricSelection2077.Core.Models
     public class VSResourceNode : VSNode, IVSResourceNode
     {
         [Key(100)] 
-        public string ResourcePath { get; set; } = "";
+        public ResourcePath ResourcePath { get; set; }
     }
 
     [MessagePackObject]
     public class VSInnerResourceNode : IVSInnterNode, IVSResourceNode
     {
         [Key(0)]
-        public string ResourcePath { get; set; } = "";
+        public ResourcePath ResourcePath { get; set; }
     }
     
     [MessagePackObject]

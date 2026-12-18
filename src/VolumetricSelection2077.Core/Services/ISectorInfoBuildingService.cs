@@ -1,5 +1,6 @@
 using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Models;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -9,5 +10,5 @@ namespace VolumetricSelection2077.Core.Services;
 public interface ISectorInfoBuildingService
 {
     Task<Result> BuildAllSectorInfo(BuildBoundsMode mode, IProgressService? progressService = null, bool verbose = false);
-    Task<Result> BuildSectorInfo(string sectorPath, CacheDatabase? database, bool verbose = false);
+    Task<Result> BuildSectorInfo(ResourcePath sectorPath, CacheDatabase? database, bool verbose = false);
 }

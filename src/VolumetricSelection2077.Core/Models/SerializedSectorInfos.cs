@@ -1,5 +1,5 @@
 using MessagePack;
-using SharpDX;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Core.Models;
 
@@ -11,5 +11,5 @@ public class SerializedSectorInfos
     [Key(1)]
     public uint DatabaseVersion { get; set; }
     [Key(2)]
-    public List<KeyValuePair<string, VSSectorInfo>> SectorInfos { get; set; }
+    public List<KeyValuePair<ResourcePath, VSSectorInfo>> SectorInfos { get; set; }
 }

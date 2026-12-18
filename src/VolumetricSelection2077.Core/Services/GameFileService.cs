@@ -5,6 +5,7 @@ using VolumetricSelection2077.Core.MessagePack.Helpers;
 using VolumetricSelection2077.Core.Models;
 using VolumetricSelection2077.Core.Models.WorldBuilder.Spawn.Collision;
 using VolumetricSelection2077.Core.Parsers;
+using WolvenKit.RED4.Types;
 using WolvenKit.RED4.Types.Pools;
 
 namespace VolumetricSelection2077.Core.Services;
@@ -67,7 +68,7 @@ public class GameFileService : IGameFileService
     /// <param name="path"></param>
     /// <param name="type">Resource type, must be <see cref="VSMesh"/> or <see cref="VSSector"/></param>
     /// <returns>Result containing the parsed resource, with any warnings collected in the message</returns>
-    public Result GetResource(string path, Type type)
+    public Result GetResource(ResourcePath path, Type type)
     {
         if (type == typeof(VSMesh))
             return GetResource<VSMesh>(path);
@@ -83,7 +84,7 @@ public class GameFileService : IGameFileService
     /// <param name="path"></param>
     /// <typeparam name="T">Resource type, must be <see cref="VSMesh"/> or <see cref="VSSector"/></typeparam>
     /// <returns>Result containing the parsed resource, with any warnings collected in the message</returns>
-    public Result<T> GetResource<T>(string path)
+    public Result<T> GetResource<T>(ResourcePath path)
     {
         var result = new Result<T>();
 
