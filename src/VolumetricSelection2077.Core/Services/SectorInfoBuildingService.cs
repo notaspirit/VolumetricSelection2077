@@ -337,18 +337,14 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
     {
         var result = new Result();
         
-        foreach (var actor in collisionNode.Actors)
+        foreach (var actorShapes in collisionNode.Shapes)
         {
-            var actorTransformMatrix = Matrix.Scaling(actor.Transform.Scale) *
-                                       Matrix.RotationQuaternion(actor.Transform.Rotation) *
-                                       Matrix.Translation(actor.Transform.Position);
-
-            foreach (var shape in actor.Shapes)
+            foreach (var shape in actorShapes)
             {
-                var shapeTransformMatrix = Matrix.Scaling(new Vector3(1, 1, 1)) *
-                                           Matrix.RotationQuaternion(shape.Transform.Rotation) *
-                                           Matrix.Translation(shape.Transform.Position);
-                var summedTransformMatrix = shapeTransformMatrix * actorTransformMatrix;
+                var transformMatrix = Matrix.Scaling(shape.Transform.Scale) *
+                                      Matrix.RotationQuaternion(shape.Transform.Rotation) *
+                                      Matrix.Translation(shape.Transform.Position);
+
                 switch (shape)
                 {
                     case VSCollisionMeshShape meshShape:
@@ -361,33 +357,33 @@ public class SectorInfoBuildingService : ISectorInfoBuildingService
                                 result.AddMessage(
                                     $"Failed to get collision mesh at sector hash {collisionNode.SectorHash} : shape hash {meshShape.Hash}, using only position data: {collisionMeshResult.Message}");
                             }
-                            sectorBounds.AddPoints(shape.Transform.Position + actor.Transform.Position);
+                            sectorBounds.AddPoints(shape.Transform.Position);
                             continue;
                         }
 
                         foreach (var submesh in collisionMeshResult.Data.SubMeshes)
                         {
                             var obb = new OrientedBoundingBox(submesh.BoundingBox);
-                            obb.Transform(summedTransformMatrix);
+                            obb.Transform(transformMatrix);
                             sectorBounds.AddPoints(obb.GetCorners());
                         }
                         break;
                     case VSCollisionBoxShape:
-                        var collisionBox = new OrientedBoundingBox(-shape.Transform.Scale, shape.Transform.Scale);
-                        collisionBox.Transform(summedTransformMatrix);
+                        var collisionBox = new OrientedBoundingBox(-shape.Size, shape.Size);
+                        collisionBox.Transform(transformMatrix);
                         sectorBounds.AddPoints(collisionBox.GetCorners());
                         break;
                     case VSCollisionCapsuleShape:
-                        var height = shape.Transform.Scale.Y + 2 * actor.Transform.Scale.X;
-                        var shapeSizeAsBox = new Vector3(shape.Transform.Scale.X, shape.Transform.Scale.X, height / 2f);
+                        var height = shape.Size.Y + 2 * shape.Transform.Scale.X;
+                        var shapeSizeAsBox = new Vector3(shape.Size.X, shape.Size.X, height / 2f);
 
                         var capsuleObb = new OrientedBoundingBox(-shapeSizeAsBox, shapeSizeAsBox);
-                        capsuleObb.Transform(summedTransformMatrix);
+                        capsuleObb.Transform(transformMatrix);
                         sectorBounds.AddPoints(capsuleObb.GetCorners());
                         break;
                     case VSCollisionSphereShape:
-                        var sphereObb = new OrientedBoundingBox(new Vector3(-shape.Transform.Scale.X), new Vector3(shape.Transform.Scale.X));
-                        sphereObb.Transform(summedTransformMatrix);
+                        var sphereObb = new OrientedBoundingBox(new Vector3(-shape.Size.X), new Vector3(shape.Size.X));
+                        sphereObb.Transform(transformMatrix);
                         sectorBounds.AddPoints(sphereObb.GetCorners());
                         break;
                     default:

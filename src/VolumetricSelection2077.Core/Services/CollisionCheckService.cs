@@ -52,58 +52,37 @@ public static class CollisionCheckService
     }
 
     /// <summary>
-    /// Checks if a collision mesh actor is overlapping with the obb
+    /// Checks if a collision mesh shape is overlapping with the obb
     /// </summary>
     /// <param name="mesh"></param>
     /// <param name="selectionBoxObb"></param>
     /// <param name="selectionBoxAabb"></param>
-    /// <param name="actorTransform"></param>
-    /// <param name="shapeTransform"></param>
+    /// <param name="shapeTransform">Shape transform with the collision actor transform already folded in</param>
     /// <returns></returns>
     public static bool IsCollisionMeshInsideSelectionBox(VSMesh mesh, OrientedBoundingBox selectionBoxObb,
-        BoundingBox selectionBoxAabb, VSTransform actorTransform, VSTransform shapeTransform)
+        BoundingBox selectionBoxAabb, VSTransform shapeTransform)
     {
-        // only working way to apply actor and shape transform
-        Matrix shapeTransformMatrix = Matrix.Scaling(shapeTransform.Scale) * 
-                                      Matrix.RotationQuaternion(shapeTransform.Rotation) * 
-                                      Matrix.Translation(shapeTransform.Position);
+        Matrix transformMatrix = Matrix.Scaling(shapeTransform.Scale) *
+                                 Matrix.RotationQuaternion(shapeTransform.Rotation) *
+                                 Matrix.Translation(shapeTransform.Position);
 
-        Matrix actorTransformMatrix = Matrix.Scaling(actorTransform.Scale) * 
-                                      Matrix.RotationQuaternion(actorTransform.Rotation) * 
-                                      Matrix.Translation(actorTransform.Position);
-
-        Matrix transformMatrix = shapeTransformMatrix * actorTransformMatrix;
-        
         return IsMeshInsideBox(mesh, selectionBoxObb, selectionBoxAabb, transformMatrix);
-        /* _logger.Debug("\n" +
-                     $"Build Collision Mesh Scale with {actorTransform.Scale} * {shapeTransform.Scale} => {combinedScale}\n" +
-                     $"Build Collision Mesh Rotation with {actorTransform.Rotation} * {shapeTransform.Rotation} => {combinedRotation}\n" +
-                     $"Build Collision Mesh Position with {actorTransform.Position} * {shapeTransform.Position} => {combinedTranslation}\n" +
-                     $"Mesh is inside: {isInside}."); */
     }
 
     /// <summary>
-    /// Checks if a collision box actor overlaps with the obb
+    /// Checks if a collision box shape overlaps with the obb
     /// </summary>
     /// <param name="shape"></param>
-    /// <param name="actorTransform"></param>
     /// <param name="selectionBoxAabb"></param>
     /// <param name="selectionBoxObb"></param>
     /// <returns></returns>
-    public static bool IsCollisionBoxInsideSelectionBox(VSCollisionBoxShape shape, VSTransform actorTransform, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
+    public static bool IsCollisionBoxInsideSelectionBox(VSCollisionBoxShape shape, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
     {
-        // only working way to apply actor and shape transform
-        Matrix shapeTransformMatrix = Matrix.Scaling(new Vector3(1,1,1)) * 
-                                Matrix.RotationQuaternion(shape.Transform.Rotation) * 
-                                Matrix.Translation(shape.Transform.Position);
+        Matrix transformMatrix = Matrix.Scaling(shape.Transform.Scale) *
+                                 Matrix.RotationQuaternion(shape.Transform.Rotation) *
+                                 Matrix.Translation(shape.Transform.Position);
 
-        Matrix actorTransformMatrix = Matrix.Scaling(actorTransform.Scale) * 
-                                Matrix.RotationQuaternion(actorTransform.Rotation) * 
-                                Matrix.Translation(actorTransform.Position);
-
-        Matrix transformMatrix = shapeTransformMatrix * actorTransformMatrix;
-
-        OrientedBoundingBox collisionBox = new(-shape.Transform.Scale, shape.Transform.Scale);
+        OrientedBoundingBox collisionBox = new(-shape.Size, shape.Size);
         collisionBox.Transform(transformMatrix);
         BoundingBox collisionBoxAabb = collisionBox.GetBoundingBox();
         
@@ -121,29 +100,21 @@ public static class CollisionCheckService
     }
     
     /// <summary>
-    /// Checks if a collision capsule actor overlaps with the obb
+    /// Checks if a collision capsule shape overlaps with the obb
     /// </summary>
     /// <param name="shape"></param>
-    /// <param name="actorTransform"></param>
     /// <param name="selectionBoxAabb"></param>
     /// <param name="selectionBoxObb"></param>
     /// <returns></returns>
-    public static bool IsCollisionCapsuleInsideSelectionBox(VSCollisionCapsuleShape shape, VSTransform actorTransform, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
+    public static bool IsCollisionCapsuleInsideSelectionBox(VSCollisionCapsuleShape shape, BoundingBox selectionBoxAabb, OrientedBoundingBox selectionBoxObb)
     {
-        float height = shape.Transform.Scale.Y + 2 * actorTransform.Scale.X;   
-        Vector3 shapeSizeAsBox = new Vector3(shape.Transform.Scale.X, shape.Transform.Scale.X, height / 2f);
-        
-        // only working way to apply actor and shape transform
-        Matrix shapeTransformMatrix = Matrix.Scaling(new Vector3(1,1,1)) * 
-                                      Matrix.RotationQuaternion(shape.Transform.Rotation) * 
-                                      Matrix.Translation(shape.Transform.Position);
+        float height = shape.Size.Y + 2 * shape.Transform.Scale.X;
+        Vector3 shapeSizeAsBox = new Vector3(shape.Size.X, shape.Size.X, height / 2f);
 
-        Matrix actorTransformMatrix = Matrix.Scaling(actorTransform.Scale) * 
-                                      Matrix.RotationQuaternion(actorTransform.Rotation) * 
-                                      Matrix.Translation(actorTransform.Position);
+        Matrix transformMatrix = Matrix.Scaling(shape.Transform.Scale) *
+                                 Matrix.RotationQuaternion(shape.Transform.Rotation) *
+                                 Matrix.Translation(shape.Transform.Position);
 
-        Matrix transformMatrix = shapeTransformMatrix * actorTransformMatrix;
-        
         OrientedBoundingBox capsuleObb = new(-shapeSizeAsBox, shapeSizeAsBox);
         capsuleObb.Transform(transformMatrix);
         
@@ -162,28 +133,21 @@ public static class CollisionCheckService
     }
     
     /// <summary>
-    /// Checks if a collision sphere actor overlaps with the obb
+    /// Checks if a collision sphere shape overlaps with the obb
     /// </summary>
     /// <param name="shape"></param>
-    /// <param name="actorTransform"></param>
     /// <param name="selectionBoxObb"></param>
     /// <returns></returns>
-    public static bool IsCollisionSphereInsideSelectionBox(VSCollisionSphereShape shape, VSTransform actorTransform,
+    public static bool IsCollisionSphereInsideSelectionBox(VSCollisionSphereShape shape,
         OrientedBoundingBox selectionBoxObb)
     {
-        Matrix shapeTransformMatrix = Matrix.Scaling(new Vector3(1,1,1)) * 
-                                      Matrix.RotationQuaternion(shape.Transform.Rotation) * 
-                                      Matrix.Translation(shape.Transform.Position);
+        Matrix transformMatrix = Matrix.Scaling(shape.Transform.Scale) *
+                                 Matrix.RotationQuaternion(shape.Transform.Rotation) *
+                                 Matrix.Translation(shape.Transform.Position);
 
-        Matrix actorTransformMatrix = Matrix.Scaling(new Vector3(1,1,1)) * 
-                                      Matrix.RotationQuaternion(actorTransform.Rotation) * 
-                                      Matrix.Translation(actorTransform.Position);
-
-        Matrix transformMatrix = shapeTransformMatrix * actorTransformMatrix;
-        
         Vector4 transformedSpherePosition = Vector4.Transform(Vector3.Transform(new Vector3(0,0,0), transformMatrix), Matrix.Invert(selectionBoxObb.Transformation));
         
-        var collisionSphere = new BoundingSphere(Vec4ToVec3(transformedSpherePosition), shape.Transform.Scale.X);
+        var collisionSphere = new BoundingSphere(Vec4ToVec3(transformedSpherePosition), shape.Size.X * shape.Transform.Scale.X);
         
         var selectionAsAABB = new BoundingBox(-selectionBoxObb.Size / 2, selectionBoxObb.Size / 2);
         return selectionAsAABB.Contains(ref collisionSphere) != ContainmentType.Disjoint;

@@ -235,7 +235,7 @@ public class WorldQueryService : IWorldQueryService
     /// Queries a single node and determines whether it should be removed.
     /// </summary>
     /// <param name="nodeData">Transform and bounds data for the node.</param>
-    /// <param name="node">Node metadata such as type, resource path, and collision actors.</param>
+    /// <param name="node">Node metadata such as type, resource path, and collision shapes.</param>
     /// <param name="nodeDataIndex">Index of the node data entry within the sector.</param>
     /// <param name="query">The selection query containing the bounds and node filters.</param>
     /// <returns>
@@ -243,7 +243,7 @@ public class WorldQueryService : IWorldQueryService
     /// is filtered out or does not intersect the query volume.
     /// </returns>
     /// <remarks>
-    /// Dispatches to the mesh, collision actor, or transform based query depending on the node.
+    /// Dispatches to the mesh, collision shape, or transform based query depending on the node.
     /// </remarks>
     private async Task<Result<AxlRemovalNodeDeletion>> QueryNode(VSNodeData nodeData,
         IVSNode node,
@@ -379,7 +379,7 @@ public class WorldQueryService : IWorldQueryService
     /// <summary>
     /// Queries a collision node by testing each actor's collision shapes against the selection volume.
     /// </summary>
-    /// <param name="node">Node metadata containing the collision actors and sector hash.</param>
+    /// <param name="node">Node metadata containing the collision shapes and sector hash.</param>
     /// <param name="nodeDataIndex">Index of the node data entry within the sector.</param>
     /// <param name="type">Real node type</param>
     /// <param name="query">The selection query containing the bounds.</param>
@@ -402,11 +402,10 @@ public class WorldQueryService : IWorldQueryService
         };
 
         List<int> actorRemovals = [];
-        var actorIndex = 0;
 
-        foreach (var actor in node.Actors)
+        for (var actorIndex = 0; actorIndex < node.Shapes.Length; actorIndex++)
         {
-            var actorResult = await ShouldRemoveActor(node, actor, actorIndex, nodeDataIndex, query);
+            var actorResult = await ShouldRemoveActor(node, node.Shapes[actorIndex], actorIndex, nodeDataIndex, query);
 
             if (actorResult.Status == ResultStatus.Warning)
             {
@@ -416,8 +415,6 @@ public class WorldQueryService : IWorldQueryService
 
             if (actorResult.Data)
                 actorRemovals.Add(actorIndex);
-
-            actorIndex++;
         }
 
         if (actorRemovals.Count == 0)
@@ -428,7 +425,7 @@ public class WorldQueryService : IWorldQueryService
             Index = nodeDataIndex,
             Type = type,
             ActorDeletions = actorRemovals,
-            ExpectedActors = node.Actors.Length
+            ExpectedActors = node.Shapes.Length
         };
         return result;
     }
@@ -437,7 +434,7 @@ public class WorldQueryService : IWorldQueryService
     /// Determines whether a collision actor intersects the selection volume.
     /// </summary>
     /// <param name="node">Node that owns the actor; its sector hash is used to load PhysX meshes.</param>
-    /// <param name="actor">Collision actor to test.</param>
+    /// <param name="shapes">Shapes belonging to the actor, already in world space.</param>
     /// <param name="actorIndex">Index of the actor within the node, used in warning messages.</param>
     /// <param name="nodeDataIndex">Index of the node data entry, used in warning messages.</param>
     /// <param name="query">The selection query containing the bounds.</param>
@@ -447,7 +444,7 @@ public class WorldQueryService : IWorldQueryService
     /// details in the message.
     /// </returns>
     private async Task<Result<bool>> ShouldRemoveActor(IVSCollisionNode node,
-        VSCollisionActor actor,
+        VSCollisionShape[] shapes,
         int actorIndex,
         int nodeDataIndex,
         VSQuery query)
@@ -459,7 +456,7 @@ public class WorldQueryService : IWorldQueryService
         };
 
         var shapeIndex = 0;
-        foreach (var shape in actor.Shapes)
+        foreach (var shape in shapes)
         {
             switch (shape)
             {
@@ -472,28 +469,28 @@ public class WorldQueryService : IWorldQueryService
                         break;
                     }
 
-                    if (CollisionCheckService.IsCollisionMeshInsideSelectionBox(collisionMeshResult.Data, query.OBB, query.AABB, actor.Transform, shape.Transform))
+                    if (CollisionCheckService.IsCollisionMeshInsideSelectionBox(collisionMeshResult.Data, query.OBB, query.AABB, shape.Transform))
                     {
                         result.Data = true;
                         return result;
                     }
                     break;
                 case VSCollisionBoxShape collisionBoxShape:
-                    if (CollisionCheckService.IsCollisionBoxInsideSelectionBox(collisionBoxShape, actor.Transform, query.AABB, query.OBB))
+                    if (CollisionCheckService.IsCollisionBoxInsideSelectionBox(collisionBoxShape, query.AABB, query.OBB))
                     {
                         result.Data = true;
                         return result;
                     }
                     break;
                 case VSCollisionCapsuleShape collisionCapsuleShape:
-                    if (CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(collisionCapsuleShape, actor.Transform, query.AABB, query.OBB))
+                    if (CollisionCheckService.IsCollisionCapsuleInsideSelectionBox(collisionCapsuleShape, query.AABB, query.OBB))
                     {
                         result.Data = true;
                         return result;
                     }
                     break;
                 case VSCollisionSphereShape collisionSphereShape:
-                    if (CollisionCheckService.IsCollisionSphereInsideSelectionBox(collisionSphereShape, actor.Transform, query.OBB))
+                    if (CollisionCheckService.IsCollisionSphereInsideSelectionBox(collisionSphereShape, query.OBB))
                     {
                         result.Data = true;
                         return result;

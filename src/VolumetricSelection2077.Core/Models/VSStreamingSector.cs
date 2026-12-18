@@ -48,7 +48,7 @@ namespace VolumetricSelection2077.Core.Models
     public interface IVSCollisionNode
     {
         ulong SectorHash { get; set; }
-        VSCollisionActor[] Actors { get; set; }
+        VSCollisionShape[][] Shapes { get; set; }
     }
 
     public interface IVSResourceNode
@@ -93,7 +93,7 @@ namespace VolumetricSelection2077.Core.Models
         public ulong SectorHash { get; set; }
 
         [Key(11)] 
-        public VSCollisionActor[] Actors { get; set; } = [];
+        public VSCollisionShape[][] Shapes { get; set; } = [];
     }
 
     [MessagePackObject]
@@ -117,17 +117,7 @@ namespace VolumetricSelection2077.Core.Models
         public ulong SectorHash { get; set; }
 
         [Key(11)] 
-        public VSCollisionActor[] Actors { get; set; } = [];
-    }
-    
-    [MessagePackObject]
-    public class VSCollisionActor
-    {
-        [Key(0)]
-        public required VSTransform Transform { get; set; }
-    
-        [Key(1)]
-        public VSCollisionShape[] Shapes { get; set; }
+        public VSCollisionShape[][] Shapes { get; set; } = [];
     }
 
     [Union(0, typeof(VSCollisionBoxShape))]
@@ -137,8 +127,17 @@ namespace VolumetricSelection2077.Core.Models
     [MessagePackObject]
     public abstract class VSCollisionShape
     {
+        /// <summary>
+        /// World transform with the collision actor transform already folded in.
+        /// </summary>
         [Key(0)] 
         public VSTransform Transform { get; set; } = new();
+
+        /// <summary>
+        /// Shape dimensions in local space. Used as half extents for primitive shapes.
+        /// </summary>
+        [Key(1)]
+        public Vector3 Size { get; set; } = new(1);
     }
 
     [MessagePackObject]
