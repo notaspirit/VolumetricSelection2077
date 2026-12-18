@@ -24,7 +24,8 @@ public class ResourcePathFilter : IVSNodeQueryFilter
 
         if (resNode is null)
             return false;
-        
-        return ResourcePathRegexPatterns.Any(rg => Regex.IsMatch(resNode.ResourcePath, rg));
+
+        var resourcePath = resNode.ResourcePath.GetResolvedText() ?? string.Empty;
+        return ResourcePathRegexPatterns.Any(rg => Regex.IsMatch(resourcePath, rg));
     }
 }

@@ -175,7 +175,7 @@ public class VSSectorParserTests
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
         var parsedNode = Assert.IsType<VSResourceNode>(Assert.Single(result.Data.Nodes));
-        Assert.Equal("base\\worlds\\test.mesh", parsedNode.ResourcePath);
+        Assert.Equal("base\\worlds\\test.mesh", parsedNode.ResourcePath.GetResolvedText());
         Assert.Equal("mesh_test_node", parsedNode.DebugName);
         Assert.Equal("worldMeshNode", parsedNode.Type);
 
@@ -214,17 +214,17 @@ public class VSSectorParserTests
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
         Assert.Equal(11, result.Data.Nodes.Length);
-        Assert.Equal("base\\instanced.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[0]).ResourcePath);
-        Assert.Equal("base\\occluder.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[1]).ResourcePath);
-        Assert.Equal("base\\terrain.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[2]).ResourcePath);
-        Assert.Equal("base\\bended.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[3]).ResourcePath);
-        Assert.Equal("base\\destruction.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[4]).ResourcePath);
-        Assert.Equal("base\\foliage.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[5]).ResourcePath);
-        Assert.Equal("base\\static_occluder.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[6]).ResourcePath);
-        Assert.Equal("base\\decal.mt", Assert.IsType<VSResourceNode>(result.Data.Nodes[7]).ResourcePath);
-        Assert.Equal("base\\effect.effect", Assert.IsType<VSResourceNode>(result.Data.Nodes[8]).ResourcePath);
-        Assert.Equal("base\\particle.particle", Assert.IsType<VSResourceNode>(result.Data.Nodes[9]).ResourcePath);
-        Assert.Equal("base\\entity.ent", Assert.IsType<VSResourceNode>(result.Data.Nodes[10]).ResourcePath);
+        Assert.Equal("base\\instanced.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[0]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\occluder.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[1]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\terrain.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[2]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\bended.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[3]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\destruction.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[4]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\foliage.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[5]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\static_occluder.mesh", Assert.IsType<VSResourceNode>(result.Data.Nodes[6]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\decal.mt", Assert.IsType<VSResourceNode>(result.Data.Nodes[7]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\effect.effect", Assert.IsType<VSResourceNode>(result.Data.Nodes[8]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\particle.particle", Assert.IsType<VSResourceNode>(result.Data.Nodes[9]).ResourcePath.GetResolvedText());
+        Assert.Equal("base\\entity.ent", Assert.IsType<VSResourceNode>(result.Data.Nodes[10]).ResourcePath.GetResolvedText());
     }
 
     [Fact]

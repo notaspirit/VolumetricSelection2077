@@ -18,7 +18,7 @@ public class TestSectorAABBTime : IDebugTool
     {
         var testSector = @"base\worlds\03_night_city\_compiled\default\exterior_-4_8_-1_2.streamingsector";
         var sw = Stopwatch.StartNew();
-        await _boundingBoxBuildingService.BuildSectorInfo(testSector, null);
+        await _boundingBoxBuildingService.BuildSectorInfo((WolvenKit.RED4.Types.ResourcePath)testSector, null);
         sw.Stop();
         Logger.Info($"Time: {sw.ElapsedMilliseconds}");
     }

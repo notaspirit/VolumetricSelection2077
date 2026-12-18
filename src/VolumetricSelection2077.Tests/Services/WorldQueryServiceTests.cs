@@ -5,6 +5,7 @@ using VolumetricSelection2077.Core.Components;
 using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Models;
 using VolumetricSelection2077.Core.Services;
+using ResourcePath = WolvenKit.RED4.Types.ResourcePath;
 using Result = VolumetricSelection2077.Core.Models.Result;
 
 namespace VolumetricSelection2077.Tests.Services;
@@ -39,14 +40,14 @@ public class WorldQueryServiceTests
         };
     }
 
-    private static Result<KeyValuePair<string, byte[]>[]> CachedSectors(params string[] paths)
+    private static Result<KeyValuePair<ResourcePath, byte[]>[]> CachedSectors(params string[] paths)
     {
         var sectorInfo = MessagePackSerializer.Serialize(
             new VSSectorInfo { BoundingBox = new BoundingBox(new Vector3(-1), new Vector3(1)) });
-        return new Result<KeyValuePair<string, byte[]>[]>
+        return new Result<KeyValuePair<ResourcePath, byte[]>[]>
         {
             Status = ResultStatus.Ok,
-            Data = paths.Select(path => new KeyValuePair<string, byte[]>(path, sectorInfo)).ToArray()
+            Data = paths.Select(path => new KeyValuePair<ResourcePath, byte[]>((ResourcePath)path, sectorInfo)).ToArray()
         };
     }
 
@@ -100,7 +101,7 @@ public class WorldQueryServiceTests
     public async Task QueryWorldData_ReturnsErrorWhenGettingCachedSectorsFails()
     {
         _cacheService.Setup(x => x.GetAllEntries(It.IsAny<CacheDatabase>()))
-            .Returns(Error<KeyValuePair<string, byte[]>[]>("database failure"));
+            .Returns(Error<KeyValuePair<ResourcePath, byte[]>[]>("database failure"));
 
         var result = await CreateService().QueryWorldData(CreateQuery());
 
@@ -114,7 +115,7 @@ public class WorldQueryServiceTests
     public async Task QueryWorldData_WithoutIntersectingSectors_ReturnsOkWithoutData()
     {
         _cacheService.Setup(x => x.GetAllEntries(It.IsAny<CacheDatabase>()))
-            .Returns(new Result<KeyValuePair<string, byte[]>[]>
+            .Returns(new Result<KeyValuePair<ResourcePath, byte[]>[]>
             {
                 Status = ResultStatus.Ok,
                 Data = []
@@ -132,12 +133,12 @@ public class WorldQueryServiceTests
     {
         var sectorInfo = new VSSectorInfo { BoundingBox = new BoundingBox(new Vector3(-1), new Vector3(1)) };
         _cacheService.Setup(x => x.GetAllEntries(It.IsAny<CacheDatabase>()))
-            .Returns(new Result<KeyValuePair<string, byte[]>[]>
+            .Returns(new Result<KeyValuePair<ResourcePath, byte[]>[]>
             {
                 Status = ResultStatus.Ok,
-                Data = [new KeyValuePair<string, byte[]>("sector", MessagePackSerializer.Serialize(sectorInfo))]
+                Data = [new KeyValuePair<ResourcePath, byte[]>((ResourcePath)"sector", MessagePackSerializer.Serialize(sectorInfo))]
             });
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(Error<VSSector>("sector missing"));
 
         var result = await CreateService().QueryWorldData(CreateQuery());
@@ -155,7 +156,7 @@ public class WorldQueryServiceTests
             .Returns(CachedSectors("vanilla-sector"));
         _cacheService.Setup(x => x.GetAllEntries(CacheDatabase.ModdedBounds))
             .Returns(CachedSectors("modded-sector"));
-        _gameFileService.Setup(x => x.GetResource<VSSector>(It.IsAny<string>()))
+        _gameFileService.Setup(x => x.GetResource<VSSector>(It.IsAny<ResourcePath>()))
             .Returns(Error<VSSector>("sector missing"));
 
         var result = await CreateService().QueryWorldData(CreateQuery());
@@ -186,7 +187,7 @@ public class WorldQueryServiceTests
     public async Task QueryWorldData_ReturnsErrorWhenStopListeningFails()
     {
         _cacheService.Setup(x => x.GetAllEntries(It.IsAny<CacheDatabase>()))
-            .Returns(new Result<KeyValuePair<string, byte[]>[]>
+            .Returns(new Result<KeyValuePair<ResourcePath, byte[]>[]>
             {
                 Status = ResultStatus.Ok,
                 Data = []
@@ -203,7 +204,7 @@ public class WorldQueryServiceTests
     [Fact]
     public async Task QuerySector_ReturnsErrorWhenSectorCannotBeLoaded()
     {
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(Error<VSSector>("missing"));
 
         var result = await CreateService().QuerySector("sector", CreateQuery());
@@ -216,7 +217,7 @@ public class WorldQueryServiceTests
     public async Task QuerySector_TransformNodeInsideSelection_IsDeleted()
     {
         var node = Node();
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery());
@@ -239,7 +240,7 @@ public class WorldQueryServiceTests
             Transforms = [Transform(new Vector3(100))],
             NodeIndex = 0
         };
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, nodeData) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery());
@@ -255,7 +256,7 @@ public class WorldQueryServiceTests
         var filter = new Mock<IVSNodeQueryFilter>();
         filter.SetupGet(x => x.Required).Returns(true);
         filter.Setup(x => x.Filter(It.IsAny<VSNodeData>(), It.IsAny<VSNode>(), It.IsAny<int>())).Returns(false);
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery([filter.Object]));
@@ -271,7 +272,7 @@ public class WorldQueryServiceTests
         var filter = new Mock<IVSNodeQueryFilter>();
         filter.SetupGet(x => x.Required).Returns(true);
         filter.Setup(x => x.Filter(It.IsAny<VSNodeData>(), It.IsAny<VSNode>(), It.IsAny<int>())).Returns(true);
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery([filter.Object]));
@@ -291,7 +292,7 @@ public class WorldQueryServiceTests
         var optionalFilter = new Mock<IVSNodeQueryFilter>();
         optionalFilter.SetupGet(x => x.Required).Returns(false);
         optionalFilter.Setup(x => x.Filter(It.IsAny<VSNodeData>(), It.IsAny<VSNode>(), It.IsAny<int>())).Returns(false);
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery([requiredFilter.Object, optionalFilter.Object]));
@@ -307,7 +308,7 @@ public class WorldQueryServiceTests
         var filter = new Mock<IVSNodeQueryFilter>();
         filter.SetupGet(x => x.Required).Returns(false);
         filter.Setup(x => x.Filter(It.IsAny<VSNodeData>(), It.IsAny<VSNode>(), It.IsAny<int>())).Returns(false);
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery([filter.Object]));
@@ -322,7 +323,7 @@ public class WorldQueryServiceTests
         var node = new VSResourceNode
         {
             Type = "worldStaticMeshNode",
-            ResourcePath = "base\\mesh.mesh"
+            ResourcePath = (WolvenKit.RED4.Types.ResourcePath)"base\\mesh.mesh"
         };
         var mesh = new VSMesh
         {
@@ -336,7 +337,7 @@ public class WorldQueryServiceTests
                 }
             ]
         };
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
         _gameFileService.Setup(x => x.GetResource<VSMesh>(node.ResourcePath))
             .Returns(new Result<VSMesh> { Status = ResultStatus.Ok, Data = mesh });
@@ -356,9 +357,9 @@ public class WorldQueryServiceTests
         var node = new VSResourceNode
         {
             Type = "worldStaticMeshNode",
-            ResourcePath = "base\\missing.mesh"
+            ResourcePath = (WolvenKit.RED4.Types.ResourcePath)"base\\missing.mesh"
         };
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
         _gameFileService.Setup(x => x.GetResource<VSMesh>(node.ResourcePath))
             .Returns(Error<VSMesh>("mesh missing"));
@@ -392,7 +393,7 @@ public class WorldQueryServiceTests
                 }
             }
         };
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
 
         var result = await CreateService().QuerySector("sector", CreateQuery());
@@ -427,7 +428,7 @@ public class WorldQueryServiceTests
                 }
             }
         };
-        _gameFileService.Setup(x => x.GetResource<VSSector>("sector"))
+        _gameFileService.Setup(x => x.GetResource<VSSector>((ResourcePath)"sector"))
             .Returns(new Result<VSSector> { Status = ResultStatus.Ok, Data = Sector(node, NodeData()) });
         _gameFileService.Setup(x => x.GetPhysXMesh(1, 2))
             .ReturnsAsync(Error<VSMesh>("physx missing"));

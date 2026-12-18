@@ -32,7 +32,7 @@ public class SectorInfoBuildingServiceTests
     public async Task BuildBounds_MissingModded_GetAllEntriesError_ReturnsError()
     {
         _cacheService.SetupGet(x => x.IsInitialized).Returns(true);
-        var err = new Result<KeyValuePair<string, byte[]>[]> { Status = ResultStatus.Error };
+        var err = new Result<KeyValuePair<WolvenKit.RED4.Types.ResourcePath, byte[]>[]> { Status = ResultStatus.Error };
         err.AddMessage("db error");
         _cacheService.Setup(x => x.GetAllEntries(CacheDatabase.ModdedBounds)).Returns(err);
 

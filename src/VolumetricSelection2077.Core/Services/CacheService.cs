@@ -9,6 +9,7 @@ using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Models;
 using BoundingBox = SharpDX.BoundingBox;
 using SearchOption = System.IO.SearchOption;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -671,14 +672,14 @@ public partial class CacheService : ICacheService
             var cacheMetadata = metadataResult.Data;
             outData.GameVersion = cacheMetadata.GameVersion;
             outData.DatabaseVersion = cacheMetadata.DatabaseVersion;
-            outData.SectorInfos = new List<KeyValuePair<string, VSSectorInfo>>();
+            outData.SectorInfos = new List<KeyValuePair<ResourcePath, VSSectorInfo>>();
             using var tx = _env.BeginTransaction();
             using var cursor = tx.CreateCursor(_vanillaBoundsDatabase);
             while (cursor.Next() == MDBResultCode.Success)
             {
                 var entry = cursor.GetCurrent();
-                outData.SectorInfos.Add(new KeyValuePair<string, VSSectorInfo>(
-                    Encoding.Default.GetString(entry.Item2.CopyToNewArray()),
+                outData.SectorInfos.Add(new KeyValuePair<ResourcePath, VSSectorInfo>(
+                    GetKeyFromBytes(entry.Item2.CopyToNewArray()),
                     MessagePackSerializer.Deserialize<VSSectorInfo>(entry.Item3.CopyToNewArray())));
             }
 
@@ -787,7 +788,7 @@ public partial class CacheService : ICacheService
             using var tx = _env.BeginTransaction();
             foreach (var sector in dump.SectorInfos)
             {
-                var status = tx.Put(_vanillaBoundsDatabase, Encoding.UTF8.GetBytes(sector.Key), MessagePackSerializer.Serialize(sector.Value));
+                var status = tx.Put(_vanillaBoundsDatabase, GetKeyBytes(sector.Key), MessagePackSerializer.Serialize(sector.Value));
                 if (status != MDBResultCode.Success)
                     return new Result(ResultStatus.Error, $"Failed to write sector bounds for {sector.Key} with status {status}");
             }

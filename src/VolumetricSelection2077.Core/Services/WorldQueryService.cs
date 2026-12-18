@@ -6,6 +6,7 @@ using VolumetricSelection2077.Core.Extensions;
 using VolumetricSelection2077.Core.Models;
 using Result = SharpDX.Result;
 using WEnums = WolvenKit.RED4.Types.Enums;
+using ResourcePath = WolvenKit.RED4.Types.ResourcePath;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -80,7 +81,7 @@ public class WorldQueryService : IWorldQueryService
         if (query.DataSource.ModdedEnabled())
             sectorSources.Add((CacheDatabase.ModdedBounds, true));
 
-        var sectors = new List<(string Path, bool Verbose)>();
+        var sectors = new List<(ResourcePath Path, bool Verbose)>();
         var cacheErrors = new List<string>();
         foreach (var source in sectorSources)
         {
@@ -171,7 +172,7 @@ public class WorldQueryService : IWorldQueryService
     /// sector cannot be loaded, <see cref="ResultStatus.Warning"/> if any node query fails or warns, and
     /// <c>Data</c> is only set when at least one node is deleted.
     /// </returns>
-    public async Task<Result<AxlRemovalSector>> QuerySector(string sectorPath, VSQuery query, bool verbose = false)
+    public async Task<Result<AxlRemovalSector>> QuerySector(ResourcePath sectorPath, VSQuery query, bool verbose = false)
     {
         var result = new Result<AxlRemovalSector>
         {
@@ -189,7 +190,7 @@ public class WorldQueryService : IWorldQueryService
         var removalSector = new AxlRemovalSector
         {
             ExpectedNodes = sectorResult.Data.NodeData.Length,
-            Path = sectorPath,
+            Path = sectorPath.GetResolvedText() ?? sectorPath.ToString(),
             NodeDeletions = []
         };
 
@@ -308,8 +309,9 @@ public class WorldQueryService : IWorldQueryService
     /// </returns>
     private static bool IsMeshNode(IVSResourceNode node)
     {
-        return node.ResourcePath.EndsWith(".mesh", StringComparison.OrdinalIgnoreCase) ||
-               node.ResourcePath.EndsWith(".w2mesh", StringComparison.OrdinalIgnoreCase);
+        var path = node.ResourcePath.GetResolvedText() ?? string.Empty;
+        return path.EndsWith(".mesh", StringComparison.OrdinalIgnoreCase) ||
+               path.EndsWith(".w2mesh", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -579,7 +581,7 @@ public class WorldQueryService : IWorldQueryService
     /// non-required filters, or when all required filters pass and at least one non-required filter
     /// matches; otherwise <c>false</c>.
     /// </returns>
-    private static bool SectorInfoMatchesFilters(VSSectorInfo sectorInfo, string name, VSQuery query)
+    private static bool SectorInfoMatchesFilters(VSSectorInfo sectorInfo, ResourcePath name, VSQuery query)
     {
         if (query.SectorInfoFilters.Count == 0)
             return true;

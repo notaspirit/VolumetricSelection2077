@@ -89,7 +89,7 @@ public class FormatterTests
                 {
                     Type = "worldStaticMeshNode",
                     DebugName = "resource node",
-                    ResourcePath = "base\\mesh.mesh"
+                    ResourcePath = (WolvenKit.RED4.Types.ResourcePath)"base\\mesh.mesh"
                 },
                 new VSCollisionNode
                 {
@@ -157,7 +157,7 @@ public class FormatterTests
                     [
                         new VSInnerResourceNode
                         {
-                            ResourcePath = "base\\inner.mesh"
+                            ResourcePath = (WolvenKit.RED4.Types.ResourcePath)"base\\inner.mesh"
                         },
                         new VSInnerCollisionNode
                         {
@@ -216,7 +216,7 @@ public class FormatterTests
         var resourceNode = Assert.IsType<VSResourceNode>(result.Nodes[1]);
         Assert.Equal("worldStaticMeshNode", resourceNode.Type);
         Assert.Equal("resource node", resourceNode.DebugName);
-        Assert.Equal("base\\mesh.mesh", resourceNode.ResourcePath);
+        Assert.Equal("base\\mesh.mesh", resourceNode.ResourcePath.GetResolvedText());
 
         var collisionNode = Assert.IsType<VSCollisionNode>(result.Nodes[2]);
         Assert.Equal("worldCollisionNode", collisionNode.Type);
@@ -239,7 +239,7 @@ public class FormatterTests
         Assert.Equal("cooked node", cookedNode.DebugName);
         Assert.Equal(2, cookedNode.InnerNodes.Length);
         var innerResourceNode = Assert.IsType<VSInnerResourceNode>(cookedNode.InnerNodes[0]);
-        Assert.Equal("base\\inner.mesh", innerResourceNode.ResourcePath);
+        Assert.Equal("base\\inner.mesh", innerResourceNode.ResourcePath.GetResolvedText());
         var innerCollisionNode = Assert.IsType<VSInnerCollisionNode>(cookedNode.InnerNodes[1]);
         Assert.Equal(84UL, innerCollisionNode.SectorHash);
         Assert.Equal(new Vector3(7, 8, 9), Assert.Single(innerCollisionNode.Actors).Transform.Position);

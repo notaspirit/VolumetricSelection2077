@@ -1,5 +1,6 @@
 using VolumetricSelection2077.Core.Components;
 using VolumetricSelection2077.Core.Models;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Tests.Components;
 
@@ -14,7 +15,7 @@ public class NodeFiltersTests
     private static VSNode Node(string? resourcePath = null, string? debugName = null, string? type = null) => new VSResourceNode
     {
         Type = type ?? "worldStaticMeshNode",
-        ResourcePath = resourcePath ?? "",
+        ResourcePath = (WolvenKit.RED4.Types.ResourcePath)(resourcePath ?? ""),
         DebugName = debugName ?? ""
     };
 

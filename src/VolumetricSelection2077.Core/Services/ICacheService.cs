@@ -1,5 +1,6 @@
 using VolumetricSelection2077.Core.Enums;
 using VolumetricSelection2077.Core.Models;
+using WolvenKit.RED4.Types;
 
 namespace VolumetricSelection2077.Core.Services;
 
@@ -49,13 +50,13 @@ public interface ICacheService
 
     Result<byte[]> GetEntry(ReadCacheRequest request);
 
-    Result<KeyValuePair<string, byte[]>[]> GetAllEntries(CacheDatabase database);
+    Result<KeyValuePair<ResourcePath, byte[]>[]> GetAllEntries(CacheDatabase database);
 
     Result WriteSingleEntry(WriteCacheRequest request);
 
-    void WriteEntry(string path, VSSector sector, CacheDatabase database);
+    void WriteEntry(ResourcePath path, VSSector sector, CacheDatabase database);
 
-    void WriteEntry(string path, VSMesh mesh, CacheDatabase database);
+    void WriteEntry(ResourcePath path, VSMesh mesh, CacheDatabase database);
 
     void WriteEntry(WriteCacheRequest request);
 }

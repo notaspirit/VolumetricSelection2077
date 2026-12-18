@@ -45,7 +45,7 @@ public class TestCache : IDebugTool
         VSMesh? regularCMesh = null;
         try
         { 
-            regularCMesh = gfs.GetResource<VSMesh>(testMeshPath).Data;
+            regularCMesh = gfs.GetResource<VSMesh>((WolvenKit.RED4.Types.ResourcePath)testMeshPath).Data;
         }
         catch (Exception e)
         {
@@ -61,7 +61,7 @@ public class TestCache : IDebugTool
         var swGetMeshCache = new Stopwatch();
         swGetMeshCache.Start();
         
-        var cachedCMesh = gfs.GetResource<VSMesh>(testMeshPath).Data;
+        var cachedCMesh = gfs.GetResource<VSMesh>((WolvenKit.RED4.Types.ResourcePath)testMeshPath).Data;
 
         swGetMeshCache.Stop();
         Logger.Info($"Got CMesh cached time: {swGetMeshCache.ElapsedMilliseconds} ms");
@@ -71,7 +71,7 @@ public class TestCache : IDebugTool
         var swGetSectorReg = new Stopwatch();
         swGetSectorReg.Start();
         
-        var regularSector = gfs.GetResource<VSSector>(testSectorPath).Data;
+        var regularSector = gfs.GetResource<VSSector>((WolvenKit.RED4.Types.ResourcePath)testSectorPath).Data;
 
         swGetSectorReg.Stop();
         Logger.Info($"Got Sector regular time: {swGetSectorReg.ElapsedMilliseconds} ms");
@@ -82,15 +82,15 @@ public class TestCache : IDebugTool
         var swGetSectorCache = new Stopwatch();
         swGetSectorCache.Start();
         
-        var cachedSector = gfs.GetResource<VSSector>(testSectorPath).Data;
+        var cachedSector = gfs.GetResource<VSSector>((WolvenKit.RED4.Types.ResourcePath)testSectorPath).Data;
 
         swGetSectorCache.Stop();
         Logger.Info($"Got Sector cached time: {swGetSectorCache.ElapsedMilliseconds} ms");
         Logger.Info($"cached sector is correct: {cachedSector == regularSector}");
         
-        cs.WriteEntry(new WriteCacheRequest("YesSIR", Encoding.UTF8.GetBytes("value"), CacheDatabase.Vanilla));
+        cs.WriteEntry(new WriteCacheRequest((WolvenKit.RED4.Types.ResourcePath)"YesSIR", Encoding.UTF8.GetBytes("value"), CacheDatabase.Vanilla));
         Task.Delay(1000).Wait();
-        var result = cs.GetEntry(new ReadCacheRequest("YesSIR", CacheDatabase.Vanilla));
+        var result = cs.GetEntry(new ReadCacheRequest((WolvenKit.RED4.Types.ResourcePath)"YesSIR", CacheDatabase.Vanilla));
         if (result == null)
         {
             Logger.Error("Failed to get entry");
@@ -110,9 +110,9 @@ public class TestCache : IDebugTool
     {
         var cs = App.AppHost!.Services.GetRequiredService<ICacheService>();
         cs.StartListening();
-        cs.WriteEntry(new WriteCacheRequest("YesSIR", Encoding.UTF8.GetBytes("value"), CacheDatabase.Vanilla));
+        cs.WriteEntry(new WriteCacheRequest((WolvenKit.RED4.Types.ResourcePath)"YesSIR", Encoding.UTF8.GetBytes("value"), CacheDatabase.Vanilla));
         Task.Delay(1000).Wait();
-        var result = cs.GetEntry(new ReadCacheRequest("YesSIR", CacheDatabase.Vanilla));
+        var result = cs.GetEntry(new ReadCacheRequest((WolvenKit.RED4.Types.ResourcePath)"YesSIR", CacheDatabase.Vanilla));
         if (result == null)
         {
             Logger.Error("Failed to get entry");
@@ -124,11 +124,11 @@ public class TestCache : IDebugTool
         cs.StopListening();
 
         var testSector = cs.GetEntry(
-            new ReadCacheRequest("base\\worlds\\03_night_city\\_compiled\\default\\exterior_-4_-8_0_4.streamingsector"));
+            new ReadCacheRequest((WolvenKit.RED4.Types.ResourcePath)"base\\worlds\\03_night_city\\_compiled\\default\\exterior_-4_-8_0_4.streamingsector"));
         Logger.Info($"{testSector.Data?.Length}");
         
         var testMesh = cs.GetEntry(
-            new ReadCacheRequest("base\\environment\\decoration\\medical\\accessories\\medkit\\medkit_d_mobile.mesh"));
+            new ReadCacheRequest((WolvenKit.RED4.Types.ResourcePath)"base\\environment\\decoration\\medical\\accessories\\medkit\\medkit_d_mobile.mesh"));
         Logger.Info($"{testMesh.Data?.Length}");
     }
 }
